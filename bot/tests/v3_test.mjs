@@ -80,3 +80,11 @@ db.prepare("INSERT INTO tests (code,title,teacher_id,files,answer_key,n,open,cre
 const W2=await import('./worker.mjs?2'); await W2.finishExpired(env);
 const sr=db.prepare("SELECT code,tlimit,retake FROM tests WHERE code IN ('SR01','SR02') ORDER BY code").all();
 ok(sr[0].tlimit===50&&sr[0].retake===1&&sr[1].tlimit===null,'saralash testlari: 50 daqiqa + mashq '+JSON.stringify(sr));
+// Prezident saralash: savolma-savol (PDF yoʻq), 60 daqiqa
+db.prepare("INSERT INTO tests (code,title,teacher_id,files,answer_key,n,open,created,tlimit,retake) VALUES ('PM09','Prezident maktabiga 1-bosqich (test-9)',10,?,?,30,1,?,50,1)").run(JSON.stringify([{type:'document',file_id:'X'}]),'b'.repeat(30),Date.parse('2026-11-14'));
+db.exec("DELETE FROM bot_kv WHERE k='v3_sar60'");
+const W3=await import('./worker.mjs?3'); await W3.finishExpired(env);
+r=await api(S2,'t_open',{code:'PM09'});
+ok(r.j.qs&&r.j.qs.length===30&&r.j.files.length===0&&r.j.tlimit===60&&r.j.endsAt-Date.now()>59*60e3,'saralash: 30 savol, PDF yoʻq, 60 daqiqa');
+ok(!JSON.stringify(r.j.qs).includes('"a":'),'savollarda javob yoʻq');
+r=await api(S2,'t_submit',{code:'PM09',answers:'b'.repeat(30),w:{}}); ok(r.j.ok===30||r.j.correct===30||r.j.pct===100,'saralash: tekshiruv ishlaydi '+JSON.stringify(r.j).slice(0,80));
