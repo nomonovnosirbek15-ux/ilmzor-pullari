@@ -94,6 +94,20 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try { const tr = await tbRoute(request, url, env); if (tr) return tr; const ar = await miniApp(request, url, env); if (ar) return ar; } catch (e) { console.log('app', e && e.stack || e); return new Response(JSON.stringify({error: 'Xatolik, qayta urinib koʻring'}), {status: 500, headers: {'content-type': 'application/json'}}); }
+    if (request.method === 'GET' && url.pathname === '/diag3') { // vaqtinchalik tashxis: ism va kalitlarsiz
+      await ensureDb(env);
+      const ts = (await env.DB.prepare('SELECT t.code, t.n, t.created, t.files, t.tlimit, t.retake, t.opts, t.open, t.deadline, u.role AS tr FROM tests t LEFT JOIN users u ON u.id = t.teacher_id ORDER BY t.created DESC LIMIT 40').all()).results || [];
+      const out = [];
+      for (const t of ts) {
+        const fs = []; let fl = []; try { fl = JSON.parse(t.files || '[]'); } catch (e) { fl = [{bad: String(t.files).slice(0, 40)}]; }
+        for (const f of fl.slice(0, 6)) {
+          const g = (f.id || f.fid) ? await tg(env, 'getFile', {file_id: f.id || f.fid}).catch((e) => ({ok: false, description: String(e)})) : null;
+          fs.push({type: f.type || f.ftype, keys: Object.keys(f).join(','), ok: g ? g.ok : null, size: g && g.result ? g.result.file_size : null, ext: g && g.result && g.result.file_path ? g.result.file_path.split('.').pop() : null, err: g && !g.ok ? g.description : null});
+        }
+        out.push({c: t.code.slice(0, 2) + '**', n: t.n, at: new Date(t.created).toISOString().slice(0, 10), tr: t.tr, tlimit: t.tlimit, retake: t.retake, opts: t.opts, open: isOpen(t), nf: fl.length, files: fs});
+      }
+      return new Response(JSON.stringify(out, null, 1), {headers: {'content-type': 'application/json'}});
+    }
     if (request.method === 'GET' && url.pathname === '/setup') return setup(url, env);
     if (request.method === 'GET' && url.pathname === '/v') {
       if (!(await vcheck(url.searchParams, env))) return new Response('Vaucher havolasi yaroqsiz. Botdan qayta oching.', {status: 403, headers: {'content-type': 'text/plain; charset=utf-8'}});
