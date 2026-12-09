@@ -1,0 +1,46 @@
+{
+ "placement": {},
+ "compatibility_date": "2026-11-07",
+ "compatibility_flags": [],
+ "usage_model": "standard",
+ "tags": [],
+ "tail_consumers": [],
+ "logpush": false,
+ "annotations": {
+  "workers/triggered_by": "upload"
+ },
+ "bindings": [
+  {
+   "name": "ADMIN_PASSWORD",
+   "type": "secret_text"
+  },
+  {
+   "environment": "production",
+   "name": "BAHO",
+   "service": "ilmzor-baho",
+   "type": "service"
+  },
+  {
+   "name": "BOT_TOKEN",
+   "type": "secret_text"
+  },
+  {
+   "database_id": "b2ef9963-78d2-46c5-8c2e-5c80dc6cdeff",
+   "id": "b2ef9963-78d2-46c5-8c2e-5c80dc6cdeff",
+   "name": "DB",
+   "type": "d1"
+  },
+  {
+   "name": "IMPORT_KEY",
+   "type": "secret_text"
+  },
+  {
+   "name": "TEACHER_PASSWORD",
+   "type": "secret_text"
+  },
+  {
+   "name": "WEBHOOK_SECRET",
+   "type": "secret_text"
+  }
+ ]
+}
