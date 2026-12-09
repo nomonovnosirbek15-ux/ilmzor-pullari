@@ -1,0 +1,36 @@
+name: Ilmzor test boti (Cloudflare)
+on:
+  push:
+    branches: [ilmzor-baho]
+    paths: ['bot/ilmzor-test-bot-worker.js', 'bot/.pull', '.github/workflows/testbot.yml', 'tools/cf_bot.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: testbot
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
+      - name: Tokenni tekshirish
+        run: test -n "$CF_API_TOKEN" || (echo "CLOUDFLARE_API_TOKEN sirini GitHub'ga qo'shing" && exit 1)
+      - name: Nima qilish kerak?
+        id: w
+        run: |
+          if git diff --name-only HEAD~1 HEAD | grep -q '^bot/ilmzor-test-bot-worker.js$'; then echo "deploy=1" >> $GITHUB_OUTPUT; fi
+      - name: Sintaksis tekshiruvi
+        if: steps.w.outputs.deploy == '1'
+        run: cp bot/ilmzor-test-bot-worker.js /tmp/w.mjs && node --check /tmp/w.mjs
+      - name: Cloudflare'ga yuklash
+        if: steps.w.outputs.deploy == '1'
+        run: python3 tools/cf_bot.py push bot/ilmzor-test-bot-worker.js
+      - name: Jonli kodni olish
+        run: python3 tools/cf_bot.py pull bot/live
+      - name: Saqlash
+        run: |
+          git config user.name "ilmzor-bot"; git config user.email "bot@ilmzor.local"
+          git add bot/live
+          git diff --cached --quiet || (git commit -m "Jonli kod nusxasi (Cloudflare) [skip ci]" && git push)
