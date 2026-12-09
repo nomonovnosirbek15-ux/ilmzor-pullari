@@ -16,6 +16,9 @@ jobs:
           echo "/ : $(curl -s $U/)"
           code=$(curl -s -o app.html -w '%{http_code}' $U/app); echo "/app : $code"
           grep -c "tbars(" app.html && grep -c "Ota-onani ulash" app.html && grep -c "Qolgan vaqt" app.html
+          echo "uy vazifasi UI: $(grep -c 'hwBox(' app.html) / $(grep -c 'Javoblaringiz va toʻgʻri javoblar' app.html)"
+          echo "baho hw (ochiq internetdan, yopiq boʻlishi kerak): $(curl -s -o /dev/null -w '%{http_code}' -X POST https://ilmzor-baho.nomonovnosirbek15.workers.dev/api/bot/hw/groups -d '{"phone":"901112233"}')"
+          npx -y wrangler@4 d1 execute b2ef9963-78d2-46c5-8c2e-5c80dc6cdeff --remote --command "SELECT COUNT(*) n, COUNT(task_id) linked FROM tests" 2>&1 | tail -8 || true
           echo "api (imzosiz): $(curl -s -X POST $U/app/api/t_open -H 'content-type: application/json' -d '{}')"
           grep -c "pdfLoad" app.html; grep -c "mockQ" app.html; curl -s -o /dev/null -w "diag5:%{http_code}\n" $U/diag5
           echo "webhook (sirsiz): $(curl -s -o /dev/null -w '%{http_code}' -X POST $U/ -d '{}')"
