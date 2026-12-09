@@ -94,7 +94,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try { const tr = await tbRoute(request, url, env); if (tr) return tr; const ar = await miniApp(request, url, env); if (ar) return ar; } catch (e) { console.log('app', e && e.stack || e); return new Response(JSON.stringify({error: 'Xatolik, qayta urinib koʻring'}), {status: 500, headers: {'content-type': 'application/json'}}); }
-    if (request.method === 'GET' && url.pathname === '/diag5') { await ensureDb(env); const out = {tables: {}, rows: {}}; const tb = (await env.DB.prepare("SELECT name, sql FROM sqlite_master WHERE type='table'").all()).results || []; for (const t of tb) { if (/^(_cf|sqlite)/.test(t.name)) continue; const c = (await env.DB.prepare('SELECT COUNT(*) c FROM "' + t.name + '"').first()).c; out.tables[t.name] = {sql: t.sql, c}; if (c <= 3000 && !/^(tests|bot_kv|tstart)$/.test(t.name)) out.rows[t.name] = (await env.DB.prepare('SELECT * FROM "' + t.name + '"').all()).results; } try { const r = await env.BAHO.fetch('https://baho/api/bot/backup'); out.baho = await r.json(); } catch (e) { out.baho = String(e); } const b64 = (u) => { let x = ''; const a = new Uint8Array(u); for (let i = 0; i < a.length; i += 8192) x += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(x); }; const der = Uint8Array.from(atob('MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsAy8RUa+iBp9R5yr795W3a6sKqzbJvCHyVGPjr0Oof/itZl4uBqJKtkc986DwCh6psw6rk+VuRswsGAiIQXpCgcl8OQOgSlawXvOgIF63vwuLuSo2r46sSPyT1L9a91tcBYod0NmA13SapiVxnLPBBs2pMAifZFZJuVnyoNX53cS2A7MIFpnMHWutBJ3+6OqXHECJWLaE17mi1jWKBTbTNZYnP8ehTAnb2Huo/jN5/G67cT5FulXRh1QbAnecaoLQa7kZBx6zNfJo5VtpQtdds4cnBzvL8l10UyIxKjyJoWly86nVjqQZu5cUgFvGXwGw8cBD2kchNFVWm86lkaxGQIDAQAB'), (c) => c.charCodeAt(0)); const rk = await crypto.subtle.importKey('spki', der, {name: 'RSA-OAEP', hash: 'SHA-256'}, false, ['encrypt']); const ak = await crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, true, ['encrypt']); const iv = crypto.getRandomValues(new Uint8Array(12)); const d = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, ak, new TextEncoder().encode(JSON.stringify(out))); const k = await crypto.subtle.encrypt({name: 'RSA-OAEP'}, rk, await crypto.subtle.exportKey('raw', ak)); return new Response(JSON.stringify({k: b64(k), iv: b64(iv), d: b64(d)}), {headers: {'content-type': 'application/json'}}); }
     if (request.method === 'GET' && url.pathname === '/setup') return setup(url, env);
     if (request.method === 'GET' && url.pathname === '/v') {
       if (!(await vcheck(url.searchParams, env))) return new Response('Vaucher havolasi yaroqsiz. Botdan qayta oching.', {status: 403, headers: {'content-type': 'text/plain; charset=utf-8'}});
@@ -1342,7 +1341,7 @@ async function bahoReq(env, method, path, code, body) {
   const r = env.BAHO ? await env.BAHO.fetch('https://baho' + path, init) : await fetch(BAHO_URL + path, init);
   const j = await r.json().catch(() => ({})); return {ok: r.ok, status: r.status, j};
 }
-async function bahoMe(env, code) { const r = await bahoReq(env, 'GET', '/api/s/me', code); return r.ok ? r.j : null; }
+async function bahoMe(env, code) { const r = await bahoReq(env, 'GET', '/api/s/me?all=1', code); return r.ok ? r.j : null; }
 async function vzAskCode(env, chat, u, note) {
   await setState(env, u, 'vz_code');
   return send(env, chat, (note ? note + '\n\n' : '') + '✍️ <b>Ism va familiyangizni</b> markazdagi roʻyxatdagidek yozing (masalan: <i>Qosimov Temurbek</i>).\n\nBot sizni topib, shaxsiy kodingizni beradi. Bir marta yetarli — keyin bot sizni taniydi.\n<i>Kodingiz boʻlsa, uni ham yozishingiz mumkin.</i>', cancelKb);
@@ -1363,21 +1362,29 @@ function vzView(me, code) {
   const s = me.student, m = me.month, T = (me.tasks || []).filter((x) => x.type !== 'Oylik test'), O = me.oylik || [];
   const by = (k) => T.filter((x) => x.status === k);
   const back = [...by('overdue'), ...by('owed')], pend = by('pending'), subm = by('submitted'), done = by('done');
-  let t = '📝 <b>' + esc(s.name) + '</b> · ' + esc(s.group) + (s.teacher ? ' (' + esc(s.teacher) + ')' : '') + '\n';
-  t += m ? '📊 Bu oy: <b>' + m.pct + '%</b> · guruhda <b>' + m.rankGroup + '</b>/' + m.groupSize + ' · markazda <b>' + m.rankCenter + '</b>/' + m.total + '\n' : '📊 Bu oy hali baho yoʻq\n';
+  const SJ = me.subjects && me.subjects.length > 1 ? me.subjects : null, sj = (x) => SJ && x.subject ? ' <i>[' + esc(x.subject) + ']</i>' : '';
+  let t;
+  if (SJ) {
+    t = '📝 <b>' + esc(s.name) + '</b> · ' + SJ.length + ' ta fan\n';
+    for (const x of SJ) t += '📚 ' + esc(x.group) + (x.teacher ? ' (' + esc(x.teacher) + ')' : '') + ': ' + (x.month ? '<b>' + x.month.pct + '%</b> · guruhda <b>' + x.month.rankGroup + '</b>/' + x.month.groupSize : 'hali baho yoʻq') + '\n';
+  } else {
+    t = '📝 <b>' + esc(s.name) + '</b> · ' + esc(s.group) + (s.teacher ? ' (' + esc(s.teacher) + ')' : '') + '\n';
+    t += m ? '📊 Bu oy: <b>' + m.pct + '%</b> · guruhda <b>' + m.rankGroup + '</b>/' + m.groupSize + ' · markazda <b>' + m.rankCenter + '</b>/' + m.total + '\n' : '📊 Bu oy hali baho yoʻq\n';
+  }
   if (me.coins) t += '💰 Ilmzor puli: <b>' + me.coins.balance + '</b>' + (me.coins.balance > 0 ? ' · guruhda ' + me.coins.rank + '/' + me.coins.groupSize : '') + '\n';
-  if (O.length) { const o = O[O.length - 1]; t += '🗓 Oylik test (' + esc(o.label) + '): <b>' + o.pct + '%</b>' + (o.n > 1 ? ' · guruhda ' + o.rank + '/' + o.n : '') + '\n'; }
-  if (back.length) t += '\n❗ <b>Orqada qolgan (' + back.length + ')</b> — 0 hisoblanmoqda:\n' + back.map((x) => '• ' + esc(x.title) + ' — ' + vzDate(x.date)).join('\n') + '\n';
-  if (pend.length) t += '\n⏳ <b>Bajarilishi kerak (' + pend.length + ')</b>:\n' + pend.map((x) => '• ' + esc(x.title) + ' — ' + vzDate(x.deadline) + ' gacha').join('\n') + '\n';
-  if (subm.length) t += '\n🙋 <b>Ustozga topshirishga tayyor (' + subm.length + ')</b>:\n' + subm.map((x) => '• ' + esc(x.title)).join('\n') + '\n';
-  if (done.length) t += '\n✅ <b>Oxirgi baholar</b>:\n' + done.slice(0, 5).map((x) => '• ' + esc(x.title) + ' — <b>' + x.pct + '%</b>').join('\n') + '\n';
+  if (O.length) { const last = SJ ? SJ.map((x) => O.filter((o) => o.subject === x.group).pop()).filter(Boolean) : [O[O.length - 1]]; for (const o of last) t += '🗓 Oylik test (' + esc(o.label) + ')' + sj(o) + ': <b>' + o.pct + '%</b>' + (o.n > 1 ? ' · guruhda ' + o.rank + '/' + o.n : '') + '\n'; }
+  if (back.length) t += '\n❗ <b>Orqada qolgan (' + back.length + ')</b> — 0 hisoblanmoqda:\n' + back.map((x) => '• ' + esc(x.title) + sj(x) + ' — ' + vzDate(x.date)).join('\n') + '\n';
+  if (pend.length) t += '\n⏳ <b>Bajarilishi kerak (' + pend.length + ')</b>:\n' + pend.map((x) => '• ' + esc(x.title) + sj(x) + ' — ' + vzDate(x.deadline) + ' gacha').join('\n') + '\n';
+  if (subm.length) t += '\n🙋 <b>Ustozga topshirishga tayyor (' + subm.length + ')</b>:\n' + subm.map((x) => '• ' + esc(x.title) + sj(x)).join('\n') + '\n';
+  if (done.length) t += '\n✅ <b>Oxirgi baholar</b>:\n' + done.slice(0, 5).map((x) => '• ' + esc(x.title) + sj(x) + ' — <b>' + x.pct + '%</b>').join('\n') + '\n';
   if (!T.length) t += '\nHozircha vazifa berilmagan.\n';
   if (back.length || pend.length) t += '\nVazifani bajargach, pastdan «🙋 Bajardim» ni bosing va ishni ustozga olib boring — ball qoʻyilgach foizingiz oshadi.';
   const rows = [];
   for (const x of [...back, ...pend].slice(0, 8)) rows.push([{text: '🙋 Bajardim: ' + String(x.title).slice(0, 40), callback_data: 'vzS:' + x.id}]);
   for (const x of subm.slice(0, 4)) rows.push([{text: '↩ Bekor qilish: ' + String(x.title).slice(0, 36), callback_data: 'vzU:' + x.id}]);
-  rows.push([{text: '🖼 Haftalik karta', callback_data: 'vzK:week'}, {text: '🖼 Oylik karta', callback_data: 'vzK:month'}]);
-  if (O.length) rows.push([{text: '🖼 Oylik test kartasi', callback_data: 'vzK:oylik'}]);
+  if (SJ) for (const x of SJ) { const g = String(x.group).slice(0, 18); rows.push([{text: '🖼 Haftalik · ' + g, callback_data: 'vzK:week|' + x.sid}, {text: '🖼 Oylik · ' + g, callback_data: 'vzK:month|' + x.sid}]); if (O.some((o) => o.subject === x.group)) rows.push([{text: '🖼 Oylik test · ' + g, callback_data: 'vzK:oylik|' + x.sid}]); }
+  else { rows.push([{text: '🖼 Haftalik karta', callback_data: 'vzK:week'}, {text: '🖼 Oylik karta', callback_data: 'vzK:month'}]);
+    if (O.length) rows.push([{text: '🖼 Oylik test kartasi', callback_data: 'vzK:oylik'}]); }
   rows.push([{text: '📱 Ilovada ochish', web_app: {url: APP_URL + '/app'}}]);
   rows.push([{text: '🔄 Yangilash', callback_data: 'vzR:0'}, {text: '🌐 Saytda', url: BAHO_URL + '/men?kod=' + code}]);
   rows.push([{text: '🔑 Boshqa kod kiritish', callback_data: 'vzX:0'}]);
@@ -1392,7 +1399,7 @@ async function vzShow(env, chat, u) {
   return vzSend(env, chat, me, code);
 }
 async function vzCallback(env, cq, u, chat, k, v, answer) {
-  if (k === 'vzK') { const c = await vzLink(env, u); if (!c) { await answer(); return vzAskCode(env, chat, u); } await answer('🖼 Karta tayyorlanmoqda…'); return vzCard(env, chat, c, v === 'week' ? 'week' : v === 'oylik' ? 'oylik' : 'month'); }
+  if (k === 'vzK') { const c = await vzLink(env, u); if (!c) { await answer(); return vzAskCode(env, chat, u); } await answer('🖼 Karta tayyorlanmoqda…'); const [vp, vs] = String(v || '').split('|'); return vzCard(env, chat, c, vp === 'week' ? 'week' : vp === 'oylik' ? 'oylik' : 'month', vs); }
   if (k === 'vzC') { await answer(); return vzClaim(env, chat, u, {sid: v, name: (u.d && u.d.vzName) || ''}); }
   if (k === 'vzX') { await answer(); await vzDb(env); await env.DB.prepare('DELETE FROM baho_link WHERE uid = ?').bind(String(u.id)).run(); return vzAskCode(env, chat, u); }
   const code = await vzLink(env, u); if (!code) { await answer(); return vzAskCode(env, chat, u); }
@@ -1425,10 +1432,10 @@ async function vzClaim(env, chat, u, q) {
   const me = await bahoMe(env, j.code); if (me) return vzSend(env, chat, me, j.code);
 }
 
-async function vzCard(env, chat, code, p) {
+async function vzCard(env, chat, code, p, sid) {
   try {
     tg(env, 'sendChatAction', {chat_id: chat, action: 'upload_photo'});
-    const path = '/api/s/card.png?p=' + p;
+    const path = '/api/s/card.png?p=' + p + (sid && /^[\w-]{1,40}$/.test(sid) ? '&s=' + sid : '');
     const init = {headers: {'x-code': code}};
     const r = env.BAHO ? await env.BAHO.fetch('https://baho' + path, init) : await fetch(BAHO_URL + path, init);
     if (!r.ok) throw new Error('card ' + r.status);
@@ -1656,8 +1663,8 @@ const APP_BOOT = `<script src="https://telegram.org/js/telegram-web-app.js"></sc
   function say(m){try{W.showAlert(m);}catch(_){alert(m);}}
   document.addEventListener('click',function(e){
     var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href')||'';
-    if(h.indexOf('/api/s/card.png')>=0){e.preventDefault();var p=(h.match(/[?&]p=(\\w+)/)||[])[1]||'month';
-      of('/app/card',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({initData:ID,p:p})}).then(function(r){return r.json();}).then(function(j){
+    if(h.indexOf('/api/s/card.png')>=0){e.preventDefault();var p=(h.match(/[?&]p=(\\w+)/)||[])[1]||'month',sj=(h.match(/[?&]s=([\\w-]+)/)||[])[1]||'';
+      of('/app/card',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({initData:ID,p:p,s:sj})}).then(function(r){return r.json();}).then(function(j){
         if(j.ok){try{W.HapticFeedback.notificationOccurred('success');}catch(_){}say('🖼 Karta bot chatiga yuborildi. Ota-onangizga ham yuboring!');}else say(j.error||'Xatolik');}).catch(function(){say('Internetni tekshiring');});return;}
     if(W&&/^https:\\/\\/t\\.me\\//.test(a.href)){e.preventDefault();W.openTelegramLink(a.href);}
   },true);
@@ -1700,7 +1707,7 @@ async function miniApp(request, url, env) {
     if (p === '/app/auth') return appJson({code});
     if (!code) return appJson({error: 'Avval kodingiz bilan kiring'}, 404);
     const per = b.p === 'week' ? 'week' : b.p === 'oylik' ? 'oylik' : 'month';
-    await vzCard(env, user.id, code, per); return appJson({ok: true});
+    await vzCard(env, user.id, code, per, String(b.s || '')); return appJson({ok: true});
   }
   if (M === 'GET' && (p.startsWith('/fonts/') || p.startsWith('/brand/') || p === '/reyting' || p === '/reyting/' || p.startsWith('/api/public/'))) {
     const r = await appRaw(env, p + url.search); return new Response(r.body, {status: r.status, headers: r.headers});

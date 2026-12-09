@@ -38,6 +38,7 @@ async function ensureSchema(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS tbudget(id TEXT PRIMARY KEY, teacher_id TEXT, amount INTEGER, note TEXT, by_user TEXT, ts INTEGER)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS attempts(k TEXT PRIMARY KEY, n INTEGER, first INTEGER, until INTEGER)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS claims(student_id TEXT PRIMARY KEY, tg TEXT, ts INTEGER)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS plinks(student_id TEXT PRIMARY KEY, pid TEXT, ts INTEGER)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS subs(task_id TEXT, student_id TEXT, ts INTEGER, PRIMARY KEY(task_id, student_id))'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, student_id TEXT, item_id TEXT, name TEXT, qty INTEGER, cost INTEGER, coin_id TEXT, status TEXT, ts INTEGER, done_ts INTEGER, by_user TEXT)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS orders_s ON orders(status, ts)'),
@@ -171,12 +172,16 @@ async function botEvents(env, since) {
   if (now % 3600e3 < 60e3) await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE expires<?').bind(now), env.DB.prepare('DELETE FROM attempts WHERE COALESCE(until,0)<? AND first<?').bind(now, now - 86400e3)]); // soatiga bir marta tozalash
   if (!since) return { now, items: [], orders: [], coins: [], shop: [] };
   const { results: items } = await env.DB.prepare('SELECT id,name,category,price,stock,COALESCE(pv,0) pv FROM shop WHERE active=1 AND created>? AND created<=?').bind(since, now).all();
-  const { results: orders } = await env.DB.prepare('SELECT o.id,o.name,o.cost,o.status,o.ts,o.done_ts,o.by_user,c.code FROM orders o LEFT JOIN codes c ON c.student_id=o.student_id WHERE (o.ts>? AND o.ts<=?) OR (o.done_ts>? AND o.done_ts<=?)').bind(since, now, since, now).all();
+  const pmE = await personMap(env); const { results: csAll } = await env.DB.prepare('SELECT student_id, code FROM codes').all(); const cmA = Object.fromEntries(csAll.map(r => [r.student_id, r.code]));
+  const codesOf = id => pidsOf(pmE, id).map(x => cmA[x]).filter(Boolean);
+  const { results: ordRaw } = await env.DB.prepare('SELECT o.id,o.name,o.cost,o.status,o.ts,o.done_ts,o.by_user,o.student_id sid FROM orders o WHERE (o.ts>? AND o.ts<=?) OR (o.done_ts>? AND o.done_ts<=?)').bind(since, now, since, now).all();
+  const orders = ordRaw.flatMap(({ sid, ...o }) => { const cs = codesOf(sid); return (cs.length ? cs : [null]).map(code => ({ ...o, code })); });
   const { results: ch } = await env.DB.prepare('SELECT student_id, SUM(amount) d FROM coins WHERE ts>? AND ts<=? GROUP BY student_id').bind(since, now).all();
   let coins = [];
   if (ch.length) {
-    const bal = await balances(env, ch.map(r => r.student_id)); const { results: cs } = await env.DB.prepare('SELECT student_id, code FROM codes').all(); const cm = Object.fromEntries(cs.map(r => [r.student_id, r.code]));
-    coins = ch.filter(r => cm[r.student_id]).map(r => ({ code: cm[r.student_id], delta: r.d, balance: bal[r.student_id] || 0 }));
+    const agg = {}; for (const r of ch) { const k = pidsOf(pmE, r.student_id)[0]; agg[k] = (agg[k] || 0) + r.d; }
+    const bal = await balances(env, Object.keys(agg));
+    coins = Object.entries(agg).flatMap(([k, d]) => codesOf(k).map(code => ({ code, delta: d, balance: bal[k] || 0 })));
   }
   const { results: shop } = await env.DB.prepare('SELECT id,name,price FROM shop WHERE active=1 AND stock>0').all();
   return { now, items, orders, coins, shop, base: PUBLIC_BASE };
@@ -188,7 +193,57 @@ async function dbDump(env) {
   for (const t of tb) { const { results } = await env.DB.prepare(`SELECT * FROM "${t.name}"`).all(); tables[t.name] = t.name === 'users' ? results.map(({ salt, hash, ...u }) => u) : results; }
   return { app: 'ilmzor-baho', at: new Date().toISOString(), tables };
 }
+/* ---------- bitta o'quvchi — bir nechta fan ----------
+   Har fan/guruh uchun alohida o'quvchi yozuvi qoladi (reyting guruhda o'z fani bo'yicha),
+   plinks jadvali ularni bitta shaxsga bog'laydi: umumiy hamyon, bitta kod va bitta kabinet. */
+async function personMap(env) {
+  const { results } = await env.DB.prepare('SELECT student_id, pid FROM plinks').all();
+  const grp = {}; for (const r of results) { const g = grp[r.pid] = grp[r.pid] || [r.pid]; if (!g.includes(r.student_id)) g.push(r.student_id); }
+  const m = {}; for (const arr of Object.values(grp)) for (const id of arr) m[id] = arr; return m;
+}
+const pidsOf = (pm, id) => pm[id] || [id];
+const nameKey = s => norm(s).replace(/x/g, 'h').replace(/[^a-zа-яё ]/g, '').split(' ').filter(Boolean).sort().join(' ');
+async function personLinks(env) {
+  const pm = await personMap(env);
+  const { results } = await env.DB.prepare("SELECT id, data, teacher_id FROM docs WHERE coll='students'").all();
+  const st = results.map(r => ({ id: r.id, d: JSON.parse(r.data), t: r.teacher_id })).filter(x => !x.d.archived);
+  const seen = new Set(), links = [];
+  for (const ids of Object.values(pm)) { const k = ids[0]; if (seen.has(k)) continue; seen.add(k); links.push(ids); }
+  const by = {}; for (const x of st) (by[nameKey(x.d.name)] = by[nameKey(x.d.name)] || []).push(x);
+  const dups = [];
+  for (const [k, arr] of Object.entries(by)) {
+    if (k.split(' ').length < 2 || arr.length < 2) continue;
+    const prim = [...new Set(arr.map(x => pidsOf(pm, x.id)[0]))]; if (prim.length < 2) continue;
+    const pick = prim.map(p => arr.find(x => x.id === p) || arr.find(x => pidsOf(pm, x.id)[0] === p));
+    if (new Set(pick.map(x => x.t + '|' + (x.d.group || ''))).size < 2) continue;
+    dups.push(pick.map(x => x.id));
+  }
+  return { links, dups };
+}
+async function personLink(env, ids) {
+  const pm = await personMap(env); const all = [];
+  for (const id of ids) for (const x of pidsOf(pm, id)) if (!all.includes(x)) all.push(x);
+  if (all.length < 2) throw new Error('Kamida 2 ta o‘quvchi kerak');
+  const { results: cl } = await env.DB.prepare(`SELECT student_id FROM claims WHERE student_id IN (${all.map(() => '?').join(',')})`).bind(...all).all();
+  const old = all.find(x => pm[x] && pm[x][0] === x);
+  const prim = old || (cl[0] && cl[0].student_id) || all[0];
+  const now = Date.now(); const st = all.map(id => env.DB.prepare('INSERT OR REPLACE INTO plinks(student_id,pid,ts) VALUES(?,?,?)').bind(id, prim, now));
+  if (!cl.some(r => r.student_id === prim) && cl.length) st.push(env.DB.prepare('UPDATE claims SET student_id=? WHERE student_id=?').bind(prim, cl[0].student_id));
+  await env.DB.batch(st); return prim;
+}
+async function personUnlink(env, id) {
+  const pm = await personMap(env); const ids = pidsOf(pm, id); if (ids.length < 2) return;
+  const rest = ids.filter(x => x !== id); const st = [env.DB.prepare('DELETE FROM plinks WHERE student_id=?').bind(id)];
+  if (rest.length === 1) st.push(env.DB.prepare('DELETE FROM plinks WHERE student_id=?').bind(rest[0]));
+  else if (ids[0] === id) st.push(env.DB.prepare('UPDATE plinks SET pid=? WHERE pid=?').bind(rest[0], id));
+  await env.DB.batch(st);
+}
 async function balances(env, ids) {
+  { const { results } = await env.DB.prepare('SELECT student_id, SUM(amount) b FROM coins GROUP BY student_id').all();
+    const raw = Object.fromEntries(results.map(r => [r.student_id, r.b || 0])); const pm = await personMap(env);
+    const tot = id => pidsOf(pm, id).reduce((a, x) => a + (raw[x] || 0), 0);
+    const keys = ids ? [...ids] : [...new Set([...Object.keys(raw), ...Object.keys(pm)])];
+    return Object.fromEntries(keys.map(id => [id, tot(id)])); }
   if (!ids) { const { results } = await env.DB.prepare('SELECT student_id, SUM(amount) b FROM coins GROUP BY student_id').all(); return Object.fromEntries(results.map(r => [r.student_id, r.b])); }
   const arr = [...ids]; const out = Object.fromEntries(arr.map(id => [id, 0]));
   for (let i = 0; i < arr.length; i += 90) { const ch = arr.slice(i, i + 90); const { results } = await env.DB.prepare(`SELECT student_id, SUM(amount) b FROM coins WHERE student_id IN (${ch.map(() => '?').join(',')}) GROUP BY student_id`).bind(...ch).all(); for (const r of results) out[r.student_id] = r.b || 0; }
@@ -198,11 +253,12 @@ async function studentCoins(env, s) {
   const { results: sts } = await env.DB.prepare("SELECT id,data FROM docs WHERE coll='students' AND teacher_id=?").bind(s.teacher_id).all();
   const mates = sts.filter(r => { const d = JSON.parse(r.data); return !d.archived && (d.group || 'Guruhsiz') === (s.data.group || 'Guruhsiz'); }).map(r => r.id);
   const bal = await balances(env, mates.includes(s.id) ? mates : [...mates, s.id]); const mine = bal[s.id] || 0;
-  const { results: rec } = await env.DB.prepare('SELECT amount,kind,reason,ts FROM coins WHERE student_id=? ORDER BY ts DESC LIMIT 12').bind(s.id).all();
+  const P = pidsOf(await personMap(env), s.id), PQ = P.map(() => '?').join(',');
+  const { results: rec } = await env.DB.prepare(`SELECT amount,kind,reason,ts FROM coins WHERE student_id IN (${PQ}) ORDER BY ts DESC LIMIT 12`).bind(...P).all();
   const ms = periodRange('month', tashkentToday())[0];
-  const mm = await env.DB.prepare('SELECT SUM(amount) m FROM coins WHERE student_id=? AND amount>0 AND ts>=?').bind(s.id, Date.parse(ms + 'T00:00:00Z') - 5 * 3600e3).first();
+  const mm = await env.DB.prepare(`SELECT SUM(amount) m FROM coins WHERE student_id IN (${PQ}) AND amount>0 AND ts>=?`).bind(...P, Date.parse(ms + 'T00:00:00Z') - 5 * 3600e3).first();
   const { results: shop } = await env.DB.prepare('SELECT id,name,category,price,stock,pv FROM shop WHERE active=1 AND stock>0 ORDER BY price').all();
-  const { results: orders } = await env.DB.prepare("SELECT id,name,qty,cost,status,ts FROM orders WHERE student_id=? ORDER BY ts DESC LIMIT 15").bind(s.id).all();
+  const { results: orders } = await env.DB.prepare(`SELECT id,name,qty,cost,status,ts FROM orders WHERE student_id IN (${PQ}) ORDER BY ts DESC LIMIT 15`).bind(...P).all();
   return { orders, balance: mine, month: (mm && mm.m) || 0, rank: 1 + Object.values(bal).filter(v => v > mine).length, groupSize: Object.keys(bal).length, recent: rec, shop };
 }
 
@@ -318,14 +374,15 @@ const pub = r => ({ ...r, list: r.list.map(({ sid, ...x }) => x) });
 /* ---------- student codes & self-view ---------- */
 const CODE_ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newStudentCode() { const a = new Uint8Array(6); crypto.getRandomValues(a); return [...a].map(b => CODE_ALPH[b % 32]).join(''); }
-async function ensureCodes(env, ids) {
-  if (!ids.length) return {};
+async function ensureCodes(env, ids0) {
+  if (!ids0.length) return {};
+  const pmC = await personMap(env); const ids = [...new Set(ids0.flatMap(id => [id, pidsOf(pmC, id)[0]]))];
   const { results } = await env.DB.prepare('SELECT code,student_id FROM codes').all();
   const map = {}; for (const r of results) map[r.student_id] = r.code;
   const used = new Set(results.map(r => r.code)); const st = [];
   for (const id of ids) if (!map[id]) { let c; do c = newStudentCode(); while (used.has(c)); used.add(c); map[id] = c; st.push(env.DB.prepare('INSERT INTO codes(code,student_id,created) VALUES(?,?,?)').bind(c, id, Date.now())); }
   for (let i = 0; i < st.length; i += 50) await env.DB.batch(st.slice(i, i + 50));
-  return Object.fromEntries(ids.map(id => [id, map[id]]));
+  return Object.fromEntries(ids0.map(id => [id, map[pidsOf(pmC, id)[0]] || map[id]]));
 }
 async function studentByCode(env, code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) return null;
@@ -333,7 +390,23 @@ async function studentByCode(env, code) {
   if (!r) return null; const d = JSON.parse(r.data); if (d.archived) return null;
   return { id: r.id, data: d, teacher_id: r.teacher_id };
 }
-async function studentView(env, s) {
+async function studentView(env, s, sel) {
+  const pm = await personMap(env); const ids = pidsOf(pm, s.id);
+  if (ids.length < 2) return studentView1(env, s);
+  const docs = [];
+  for (const id of ids) { const d = id === s.id ? s : await getDoc(env, 'students', id); if (d && !d.data.archived) docs.push({ id, data: d.data, teacher_id: d.teacher_id }); }
+  if (docs.length < 2) return studentView1(env, docs[0] || s);
+  const views = await Promise.all(docs.map(d => studentView1(env, d)));
+  const subjects = views.map((v, i) => ({ sid: docs[i].id, group: v.student.group, teacher: v.student.teacher, month: v.month, week: v.week }));
+  if (sel === 'all') {
+    const tasks = views.flatMap((v, i) => v.tasks.map(t => ({ ...t, sid: docs[i].id, subject: v.student.group }))).sort((a, b) => b.date.localeCompare(a.date));
+    const oylik = views.flatMap(v => v.oylik.map(o => ({ ...o, subject: v.student.group }))).sort((a, b) => a.date.localeCompare(b.date));
+    return { ...views[0], tasks, oylik, subjects, sel: 'all' };
+  }
+  let k = docs.findIndex(d => d.id === sel); if (k < 0) k = Math.max(0, docs.findIndex(d => d.id === s.id));
+  return { ...views[k], subjects, sel: docs[k].id };
+}
+async function studentView1(env, s) {
   const today = tashkentToday(); const sid = s.id;
   const [{ results: T }, { results: SB }, tu, rm, rw] = await Promise.all([
     env.DB.prepare("SELECT id,data FROM docs WHERE coll='tasks' AND (json_extract(data,'$.date')>=? OR json_extract(data,'$.type')=?) AND data LIKE ?").bind(addDays(today, -TASK_WINDOW_DAYS), OYL, '%"' + sid + '"%').all(),
@@ -415,6 +488,7 @@ export default {
         const want = key(b.name);
         let cands = results.map(r => ({ id: r.id, d: JSON.parse(r.data), tname: r.tname || '' })).filter(x => !x.d.archived && key(x.d.name) === want && want.split(' ').length >= 2);
         if (b.sid) cands = cands.filter(x => x.id === b.sid);
+        { const pmC = await personMap(env); const seen = new Set(); cands = cands.sort((a, c) => (pidsOf(pmC, a.id)[0] === a.id ? 0 : 1) - (pidsOf(pmC, c.id)[0] === c.id ? 0 : 1)).filter(x => { const k = pidsOf(pmC, x.id)[0]; if (seen.has(k)) return false; seen.add(k); return true; }); }
         if (!cands.length) return json({ status: 'notfound' });
         if (cands.length > 1) return json({ status: 'many', options: cands.map(x => ({ sid: x.id, name: x.d.name, group: x.d.group || 'Guruhsiz', teacher: x.tname })) });
         const x = cands[0];
@@ -432,19 +506,19 @@ export default {
         const code = req.headers.get('x-code') || url.searchParams.get('code');
         const rk = url.hostname === 'baho' ? 'code:bot' : 'code:' + clientIp(req);
         const lm = await isLocked(env, rk); if (lm) return lockedMsg(lm);
-        const s = await studentByCode(env, code);
+        let s = await studentByCode(env, code);
         if (!s) { await failHit(env, rk, url.hostname === 'baho' ? 300 : 15, 15, 30); await new Promise(r => setTimeout(r, 400)); return err('Kod noto‘g‘ri yoki o‘quvchi topilmadi', 404, 'not_found'); }
-        if (M === 'GET' && p === '/api/s/me') return json(await studentView(env, s));
+        if (M === 'GET' && p === '/api/s/me') return json(await studentView(env, s, url.searchParams.get('all') ? 'all' : url.searchParams.get('s')));
         if (M === 'GET' && p === '/api/s/card.png') {
           const qp = url.searchParams.get('p'); const per = qp === 'week' ? 'week' : qp === 'oylik' ? 'oylik' : 'month';
-          const V = await studentView(env, s);
+          const V = await studentView(env, s, url.searchParams.get('s') || s.id);
           const png = per === 'oylik' ? await oylikPng(env, V) : await cardPng(env, V, per);
           const fn = `ilmzor-${per === 'week' ? 'haftalik' : per === 'oylik' ? 'oylik-test' : 'oylik'}-${String(s.data.name).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
           return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'no-store', 'content-disposition': `${url.searchParams.get('dl') ? 'attachment' : 'inline'}; filename="${fn}"` } });
         }
         if (M === 'POST' && p === '/api/s/order') { // bot orqali buyurtma: pul darhol band qilinadi
           const b = await req.json().catch(() => ({})); const qty = Math.max(1, Math.min(5, Math.round(Number(b.qty) || 1)));
-          const pend = await env.DB.prepare("SELECT COUNT(*) n FROM orders WHERE student_id=? AND status='kutilmoqda'").bind(s.id).first();
+          const PO = pidsOf(await personMap(env), s.id); const pend = await env.DB.prepare(`SELECT COUNT(*) n FROM orders WHERE student_id IN (${PO.map(() => '?').join(',')}) AND status='kutilmoqda'`).bind(...PO).first();
           if (pend.n >= 3) return err('Sizda 3 ta olinmagan buyurtma bor. Avval ularni sotuvchidan olib keting.');
           const it = await env.DB.prepare('SELECT id,name,price,stock FROM shop WHERE id=? AND active=1').bind(String(b.itemId || '')).first(); if (!it) return err('Mahsulot topilmadi', 404, 'not_found');
           if (it.stock < qty) return err(it.stock ? `Omborda faqat ${it.stock} ta qolgan` : 'Bu mahsulot tugagan');
@@ -460,12 +534,13 @@ export default {
           return json({ ok: true, id: oid, name: nm, cost, balance: bal - cost });
         }
         if (M === 'POST' && p === '/api/s/order/cancel') {
-          const b = await req.json().catch(() => ({})); const o = await env.DB.prepare("SELECT * FROM orders WHERE id=? AND student_id=?").bind(String(b.id || ''), s.id).first();
+          const b = await req.json().catch(() => ({})); const o0 = await env.DB.prepare("SELECT * FROM orders WHERE id=?").bind(String(b.id || '')).first(); const o = o0 && pidsOf(await personMap(env), s.id).includes(o0.student_id) ? o0 : null;
           if (!o) return err('Buyurtma topilmadi', 404, 'not_found'); if (o.status !== 'kutilmoqda') return err('Bu buyurtma allaqachon ' + (o.status === 'berildi' ? 'berilgan' : 'bekor qilingan'));
           await orderCancel(env, o, 'student'); return json({ ok: true });
         }
         if (M === 'POST' && (p === '/api/s/submit' || p === '/api/s/unsubmit')) {
           const b = await req.json().catch(() => ({})); const t = await getDoc(env, 'tasks', String(b.taskId || ''));
+          const sid0 = t && pidsOf(await personMap(env), s.id).find(x => (t.data.studentIds || []).includes(x)); if (sid0) s = { ...s, id: sid0 };
           if (!t || !(t.data.studentIds || []).includes(s.id)) return err('Vazifa topilmadi', 404, 'not_found');
           const v = (t.data.scores || {})[s.id]; if (v !== undefined && v !== null && v !== '') return err('Bu vazifa allaqachon baholangan');
           if ((t.data.absent || {})[s.id]) return err('Bu kuni darsga kelmagansiz — vazifa hisobga kirmaydi');
@@ -565,6 +640,13 @@ export default {
       }
 
       // student codes (teacher: own students; admin: all)
+      if (p === '/api/students/links' && M === 'GET') { if (user.role !== 'admin') return err('Ruxsat yo‘q', 403, 'permission_denied'); return json(await personLinks(env)); }
+      if (p === '/api/students/link' && M === 'POST') { if (user.role !== 'admin') return err('Ruxsat yo‘q', 403, 'permission_denied');
+        const b = await req.json(); const ids = [...new Set((b.ids || []).map(String))];
+        for (const id of ids) { const d = await getDoc(env, 'students', id); if (!d) return err('O‘quvchi topilmadi', 404, 'not_found'); }
+        try { return json({ ok: true, pid: await personLink(env, ids), ...(await personLinks(env)) }); } catch (e) { return err(e.message); } }
+      if (p === '/api/students/unlink' && M === 'POST') { if (user.role !== 'admin') return err('Ruxsat yo‘q', 403, 'permission_denied');
+        const b = await req.json(); await personUnlink(env, String(b.id || '')); return json({ ok: true, ...(await personLinks(env)) }); }
       if (p === '/api/codes' && M === 'GET') {
         const sts = (await listDocs(env, 'students', user)).filter(d => !d.data.archived);
         const { results: cl } = await env.DB.prepare('SELECT student_id FROM claims').all();
@@ -603,7 +685,7 @@ export default {
       let cmm;
       if ((cmm = p.match(/^\/api\/coins\/student\/([\w-]+)$/)) && M === 'GET') {
         const d = await getDoc(env, 'students', cmm[1]); if (!d || (user.role === 'teacher' && d.teacher_id !== user.id)) return err('Ruxsat yo‘q', 403, 'permission_denied');
-        const { results } = await env.DB.prepare('SELECT id,amount,kind,reason,by_user,ts FROM coins WHERE student_id=? ORDER BY ts DESC LIMIT 300').bind(cmm[1]).all();
+        const PH = pidsOf(await personMap(env), cmm[1]); const { results } = await env.DB.prepare(`SELECT id,amount,kind,reason,by_user,ts FROM coins WHERE student_id IN (${PH.map(() => '?').join(',')}) ORDER BY ts DESC LIMIT 300`).bind(...PH).all();
         return json({ rows: results });
       }
       if (p === '/api/coins' && M === 'POST') {

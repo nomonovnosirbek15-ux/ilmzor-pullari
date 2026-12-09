@@ -173,3 +173,30 @@ function oylikBoard(){
 document.addEventListener('change',async ev=>{const t=ev.target;if(!t.dataset||!t.dataset.role)return;const u=S.users.find(x=>x.id===t.dataset.role);
   if(!confirm(`${u?u.name:''} lavozimi «${t.value==='seller'?'sotuvchi':'ustoz'}» qilinsinmi? U qayta kirishi kerak bo‘ladi.`)){t.value=u.role;return;}
   try{await window.__api('PATCH','/api/users/'+t.dataset.role,{role:t.value});toast('Lavozim o‘zgardi ✓');loadUsers();}catch(e){toast(e.message);t.value=u.role;}});
+
+/* ---------- 🔗 Bir nechta fanda o'qiydigan o'quvchilar (rahbar) ---------- */
+function lnkName(id){const x=S.stuById[id];if(!x)return '<span class="muted">o‘chirilgan</span>';const t=(S.users||[]).find(u=>u.id===x.teacherId);return `<b>${esc(x.name)}</b> <span class="muted" style="font-size:12px">${esc(x.group||'Guruhsiz')}${t?' · '+esc(t.name):''}</span>`;}
+function linkBlock(){
+  if(!isAdmin())return '';
+  if(S.lnk===undefined){S.lnk=null;window.__api('GET','/api/students/links').then(j=>{S.lnk=j;render();}).catch(()=>{S.lnk={links:[],dups:[]};});return '';}
+  if(!S.lnk)return '';
+  const L=S.lnk;const act=activeStudents().slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const opts=sel=>act.map(x=>`<option value="${x.id}" ${sel===x.id?'selected':''}>${esc(x.name)} — ${esc(x.group||'Guruhsiz')}</option>`).join('');
+  if(!L.links.length&&!L.dups.length&&!S.lnkOpen)return `<div class="card" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>🔗 Bir nechta fanda oʻqiydiganlar</b><span class="muted" style="font-size:13px">— hozircha yoʻq</span><button class="btn sm" data-act="lnkOpen" style="margin-left:auto">Qoʻlda bogʻlash</button></div>`;
+  return `<div class="card" style="margin-bottom:14px"><h2 style="margin:0 0 6px">🔗 Bir nechta fanda oʻqiydiganlar</h2>
+   <p class="muted" style="font-size:13px;margin:0 0 8px">Bitta bola ikki fandan oʻqisa, har ustozda alohida turadi (reyting oʻz fani boʻyicha), lekin bogʻlangach: <b>bitta kod</b>, <b>bitta kabinet</b> va <b>bitta Ilmzor puli hamyoni</b>.</p>
+   ${L.dups.length?`<div style="background:#fff7e6;border-radius:10px;padding:10px;margin-bottom:10px"><b>⚠️ Ikki marta yozilganga oʻxshaydi (${L.dups.length})</b>${L.dups.map(ids=>`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid #f0e0bd"><div style="flex:1;min-width:220px">${ids.map(lnkName).join('<br>')}</div><button class="btn pri sm" data-act="lnkDo" data-ids="${ids.join(',')}">🔗 Bitta oʻquvchi</button></div>`).join('')}</div>`:''}
+   ${L.links.length?`<table><tbody>${L.links.map(ids=>`<tr><td>${ids.map(id=>`<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;padding:2px 0">${lnkName(id)}<button class="btn sm" data-act="lnkUn" data-id="${id}" title="Shu fanni ajratish">✂️</button></div>`).join('')}</td></tr>`).join('')}</tbody></table>`:''}
+   <details style="margin-top:8px" ${S.lnkOpen?'open':''}><summary style="cursor:pointer;font-weight:700">➕ Qoʻlda bogʻlash</summary>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><select class="inp" id="lnk_a" style="flex:1;min-width:220px">${opts('')}</select><select class="inp" id="lnk_b" style="flex:1;min-width:220px">${opts('')}</select><button class="btn pri" data-act="lnkManual">🔗 Bogʻlash</button></div></details></div>`;
+}
+async function linkAction(a,el){
+  if(a==='lnkOpen'){S.lnkOpen=true;render();return;}
+  let ids=null;
+  if(a==='lnkDo')ids=el.dataset.ids.split(',');
+  if(a==='lnkManual'){const x=document.getElementById('lnk_a').value,y=document.getElementById('lnk_b').value;if(!x||!y||x===y){toast('Ikki xil oʻquvchini tanlang');return;}ids=[x,y];}
+  if(ids){if(!confirm(ids.map(i=>(S.stuById[i]||{}).name+' — '+((S.stuById[i]||{}).group||'')).join('\n')+'\n\nBular bitta bola — bogʻlansinmi? Ilmzor pullari bitta hamyonga qoʻshiladi.'))return;
+    try{S.lnk=await window.__api('POST','/api/students/link',{ids});toast('🔗 Bogʻlandi');}catch(e){toast(e.message);}render();return;}
+  if(a==='lnkUn'){const x=S.stuById[el.dataset.id];if(!confirm((x?x.name+' — '+(x.group||''):'')+'\nShu fan boshqalaridan ajratilsinmi? Bu fanda topilgan Ilmzor puli ham shu yozuvda qoladi.'))return;
+    try{S.lnk=await window.__api('POST','/api/students/unlink',{id:el.dataset.id});toast('Ajratildi');}catch(e){toast(e.message);}render();return;}
+}

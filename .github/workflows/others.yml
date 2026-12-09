@@ -1,0 +1,46 @@
+name: Baho va CRM (Cloudflare)
+on:
+  push:
+    branches: [ilmzor-baho]
+    paths: ['dist/worker.js', 'crm/worker.js', '.github/workflows/others.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: testbot
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
+      - name: Nima oʻzgardi?
+        id: w
+        run: |
+          git diff --name-only HEAD~1 HEAD | grep -q '^dist/worker.js$' && echo "baho=1" >> $GITHUB_OUTPUT || true
+          git diff --name-only HEAD~1 HEAD | grep -q '^crm/worker.js$' && echo "crm=1" >> $GITHUB_OUTPUT || true
+      - name: Baho — sintaksis va yuklash
+        if: steps.w.outputs.baho == '1'
+        run: |
+          mkdir -p /tmp/b && cp dist/*.mjs /tmp/b/ && sed "s#^import RESVG_WASM from './resvg.wasm';#const RESVG_WASM = null;#" dist/worker.js > /tmp/b/worker.mjs && node --check /tmp/b/worker.mjs
+          CF_SCRIPT=ilmzor-baho python3 tools/cf_bot.py push dist/worker.js dist/card.mjs dist/fonts.mjs dist/resvg.mjs dist/resvg.wasm
+      - name: CRM — sintaksis va yuklash
+        if: steps.w.outputs.crm == '1'
+        run: |
+          cp crm/worker.js /tmp/crm.mjs && node --check /tmp/crm.mjs
+          CF_SCRIPT=ilmzor-crm python3 tools/cf_bot.py push crm/worker.js
+      - name: Jonli kodni olish
+        run: for s in ilmzor-baho ilmzor-crm; do CF_SCRIPT=$s python3 tools/cf_bot.py pull bot/live-$s; done
+      - name: Tekshiruv
+        run: |
+          cmp bot/live-ilmzor-baho/worker.js dist/worker.js && echo "baho: jonli = repo"
+          cmp bot/live-ilmzor-crm/worker.js crm/worker.js && echo "crm: jonli = repo"
+          curl -s -o /dev/null -w "baho /men: %{http_code}\n" https://ilmzor-baho.nomonovnosirbek15.workers.dev/men
+          curl -s https://ilmzor-baho.nomonovnosirbek15.workers.dev/men | grep -c "data-sj" || true
+          curl -s -o /dev/null -w "baho reyting API: %{http_code}\n" https://ilmzor-baho.nomonovnosirbek15.workers.dev/api/public/ranking
+      - name: Saqlash
+        run: |
+          git config user.name "ilmzor-bot"; git config user.email "bot@ilmzor.local"
+          git add bot/live-ilmzor-baho bot/live-ilmzor-crm
+          git diff --cached --quiet || (git commit -m "Jonli kod nusxalari: baho, crm [skip ci]" && git pull --rebase origin ilmzor-baho && git push)

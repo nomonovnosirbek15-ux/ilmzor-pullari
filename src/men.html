@@ -41,6 +41,7 @@ th{font-size:12px;color:var(--ink2)}
 h2{font-size:17px;margin:0 0 10px}
 footer{text-align:center;padding:20px;background:var(--aqua);color:var(--navy);font-weight:900}
 .empty{color:var(--ink2);text-align:center;padding:20px}
+.sj{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.sjb{border:1.5px solid #d6dee8;background:#fff;border-radius:999px;padding:8px 12px;font:inherit;font-weight:700;font-size:13.5px;color:#0e223a;cursor:pointer}.sjb.on{background:#0e223a;border-color:#0e223a;color:#fff}.sjb b{margin-left:4px}
 </style>
 <style>
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -76,7 +77,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const pcolor=p=>`hsl(${Math.round(Math.max(0,Math.min(100,p))*1.2)},72%,${p>=50?38:44}%)`;
 const dt=s=>{const d=new Date(s+'T00:00:00');return d.getDate()+'-'+MON[d.getMonth()];};
 const store={get(){try{return localStorage.getItem('ilmzor_code')||'';}catch(e){return '';}},set(v){try{v?localStorage.setItem('ilmzor_code',v):localStorage.removeItem('ilmzor_code');}catch(e){}}};
-let CODE=(new URLSearchParams(location.search).get('kod')||store.get()).toUpperCase(),D=null,BUSY=false;
+let CODE=(new URLSearchParams(location.search).get('kod')||store.get()).toUpperCase(),D=null,BUSY=false,SEL='';
 const app=document.getElementById('app');
 async function api(m,p,b){const r=await fetch(p,{method:m,headers:{'x-code':CODE,'content-type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'Xatolik'),{status:r.status});return j;}
 function login(msg){
@@ -89,7 +90,7 @@ function login(msg){
   document.getElementById('go').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go();};
 }
 async function load(first){
-  try{D=await api('GET','/api/s/me');store.set(CODE);render();}
+  try{D=await api('GET','/api/s/me'+(SEL?'?s='+encodeURIComponent(SEL):''));store.set(CODE);render();}
   catch(e){if(e.status===404){store.set('');login(first?'Kod noto‘g‘ri. Botga ism-familiyangizni yozib, kodingizni oling.':'');}else app.innerHTML=`<div class="card empty">⚠️ ${esc(e.message)} <br><br><button class="btn" onclick="load()">Qayta urinish</button></div>`;}
 }
 const ST={overdue:['❗ Muddati o‘tgan','#fde8e8','#b42318'],owed:['📌 Keyin topshiradi','#f1e9fb','#6b3fb5'],pending:['⏳ Bajarilishi kerak','#fff4d6','#a15c00'],submitted:['🙋 Ustozga topshirishga tayyor','#e6f0ff','#1d4fb8'],done:['✅ Bajarildi','#e6f7ee','#13804b'],absent:['🚫 Darsga kelmagan','#eef2f6','#53627a']};
@@ -109,24 +110,26 @@ function render(){
   const by=k=>T.filter(t=>t.status===k);
   const back=[...by('overdue'),...by('owed')];
   app.innerHTML=`<div class="card"><div class="who"><div><div style="font-size:20px;font-weight:900">👋 ${esc(s.name)}</div><div class="muted">${MON[a.getMonth()][0].toUpperCase()+MON[a.getMonth()].slice(1)} oyi natijasi</div></div><button class="btn ghost" id="out">Chiqish</button></div>
+    ${D.subjects&&D.subjects.length>1?`<div class="sj">${D.subjects.map(x=>`<button class="sjb${x.sid===D.sel?' on':''}" data-sj="${x.sid}">📚 ${esc(x.group)}${x.teacher?' · '+esc(x.teacher):''}${x.month?` <b>${x.month.pct}%</b>`:''}</button>`).join('')}</div><p class="muted" style="margin:6px 0 0;font-size:12.5px">Siz ${D.subjects.length} ta fandan oʻqiysiz — fanni tanlang. Ilmzor puli hamma fanlar uchun bitta.</p>`:''}
     <div class="tiles" style="margin-top:12px">
       <div class="tile"><div class="l">Bu oy</div><div class="v" style="color:${m?pcolor(m.pct):'inherit'}">${m?m.pct+'%':'—'}</div><div class="s">${m?m.ball+' / '+m.max+' ball':'hali baho yo‘q'}</div></div>
       <div class="tile"><div class="l">Guruhda</div><div class="v">${m?m.rankGroup:'—'}<span style="font-size:15px;color:var(--ink2)">${m?' / '+m.groupSize:''}</span></div><div class="s">o‘rin</div></div>
       <div class="tile"><div class="l">Markazda</div><div class="v">${m?m.rankCenter:'—'}<span style="font-size:15px;color:var(--ink2)">${m?' / '+m.total:''}</span></div><div class="s">o‘rin</div></div>
     </div>
-    ${w?`<p class="muted" style="margin:10px 0 0">📅 Bu hafta: <b style="color:${pcolor(w.pct)}">${w.pct}%</b> · guruhda ${w.rankGroup}-o‘rin</p>`:''}
-    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><a class="btn ghost" style="flex:1;text-align:center;text-decoration:none" href="/api/s/card.png?code=${CODE}&p=week&dl=1">🖼 Haftalik karta</a><a class="btn ghost" style="flex:1;text-align:center;text-decoration:none" href="/api/s/card.png?code=${CODE}&p=month&dl=1">🖼 Oylik vazifa kartasi</a></div>
+        ${w?`<p class="muted" style="margin:10px 0 0">📅 Bu hafta: <b style="color:${pcolor(w.pct)}">${w.pct}%</b> · guruhda ${w.rankGroup}-o‘rin</p>`:''}
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><a class="btn ghost" style="flex:1;text-align:center;text-decoration:none" href="/api/s/card.png?code=${CODE}&p=week&dl=1${D.sel?'&s='+D.sel:''}">🖼 Haftalik karta</a><a class="btn ghost" style="flex:1;text-align:center;text-decoration:none" href="/api/s/card.png?code=${CODE}&p=month&dl=1${D.sel?'&s='+D.sel:''}">🖼 Oylik vazifa kartasi</a></div>
     ${back.length?`<p style="margin:10px 0 0;color:#b42318;font-weight:700">❗ ${back.length} ta vazifa orqada qolgan. Bajarib, «🙋 Bajardim» ni bosing va ishni ustozga olib boring — ball qo‘yilgach foizingiz oshadi.</p>`:''}
   </div>
   ${D.coins?(()=>{const C=D.coins;return `<div class="card sec"><h2>💰 Ilmzor pulim</h2>
     <div class="tiles"><div class="tile"><div class="l">Balans</div><div class="v" style="color:#b7791f">${C.balance}</div><div class="s">Ilmzor puli</div></div><div class="tile"><div class="l">Bu oy</div><div class="v" style="color:#13804b">+${C.month}</div><div class="s">to‘plandi</div></div><div class="tile"><div class="l">Guruhda</div><div class="v">${C.balance>0?C.rank:'—'}<span style="font-size:15px;color:var(--ink2)">${C.balance>0?' / '+C.groupSize:''}</span></div><div class="s">o‘rin</div></div></div>
     ${C.recent.length?C.recent.slice(0,8).map(r=>`<div class="tk"><div class="t"><div class="n">${esc(r.reason||'')}</div><div class="d">${new Date(r.ts).getDate()}-${MON[new Date(r.ts).getMonth()]}</div></div><b style="color:${r.amount>0?'#13804b':'#b42318'}">${r.amount>0?'+':''}${r.amount}</b></div>`).join(''):'<p class="muted">Hali Ilmzor puli yo‘q. Vazifalarni bajaring — har biri uchun pul tushadi!</p>'}
     ${C.shop.length?`<h2 style="margin-top:14px">🛍 Do‘konda</h2>${C.shop.map(i=>`<div class="tk"><div class="t"><div class="n">${esc(i.name)}</div><div class="d">${esc(i.category||'')}</div></div><b>${i.price} 🪙</b>${C.balance>=i.price?' <span class="chip" style="background:#e6f7ee;color:#13804b">yetadi</span>':` <span class="chip" style="background:#f1f3f6;color:#53627a">yana ${i.price-C.balance}</span>`}</div>`).join('')}`:''}</div>`;})():''}
-  ${O.length?`<div class="card sec"><h2>🗓 Oylik testlar <span class="c">${O.length}</span></h2>${O.slice().reverse().map(o=>`<div class="tk"><div class="t"><div class="n">${esc(o.label)}</div><div class="d">${esc(o.title)}${o.n>1?` · guruhda <b>${o.rank}</b>-o‘rin / ${o.n}`:''}</div></div><div class="pc" style="background:${pcolor(o.pct)}">${o.pct}%</div></div>`).join('')}<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="/api/s/card.png?code=${CODE}&p=oylik&dl=1">🖼 Oylik test kartasi</a><p class="muted" style="margin:8px 0 0">Oylik test vazifa foiziga qo‘shilmaydi — alohida ko‘rsatiladi.</p></div>`:''}
+  ${O.length?`<div class="card sec"><h2>🗓 Oylik testlar <span class="c">${O.length}</span></h2>${O.slice().reverse().map(o=>`<div class="tk"><div class="t"><div class="n">${esc(o.label)}</div><div class="d">${esc(o.title)}${o.n>1?` · guruhda <b>${o.rank}</b>-o‘rin / ${o.n}`:''}</div></div><div class="pc" style="background:${pcolor(o.pct)}">${o.pct}%</div></div>`).join('')}<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:10px" href="/api/s/card.png?code=${CODE}&p=oylik&dl=1${D.sel?'&s='+D.sel:''}">🖼 Oylik test kartasi</a><p class="muted" style="margin:8px 0 0">Oylik test vazifa foiziga qo‘shilmaydi — alohida ko‘rsatiladi.</p></div>`:''}
   ${sec('❗ Orqada qolgan',back)}${sec('⏳ Bajarilishi kerak',by('pending'))}${sec('🙋 Topshirishga tayyor',by('submitted'))}${sec('✅ Bajarilgan',by('done').slice(0,30))}
   ${T.length?'':'<div class="card empty">Hozircha vazifa berilmagan</div>'}
   <p class="muted" style="text-align:center">Foiz — berilgan vazifalardan olingan ball ulushi. Vazifa 2 kun ichida bajarilmasa 0 hisoblanadi, kech bajarsangiz ham ustoz tekshirgach to‘liq ball qo‘yiladi. <a href="/reyting">🏆 Umumiy reyting</a></p>`;
-  document.getElementById('out').onclick=()=>{store.set('');CODE='';login();};
+  document.getElementById('out').onclick=()=>{store.set('');CODE='';SEL='';login();};
+  app.querySelectorAll('[data-sj]').forEach(b=>b.onclick=()=>{if(BUSY)return;SEL=b.dataset.sj;load();});
   app.querySelectorAll('[data-sub],[data-uns]').forEach(b=>b.onclick=async()=>{if(BUSY)return;BUSY=true;b.disabled=true;const id=b.dataset.sub||b.dataset.uns;
     try{await api('POST',b.dataset.sub?'/api/s/submit':'/api/s/unsubmit',{taskId:id});await load();}catch(e){alert(e.message);b.disabled=false;}BUSY=false;});
 }

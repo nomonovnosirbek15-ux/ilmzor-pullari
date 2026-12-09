@@ -23,8 +23,9 @@ rep("""  // ---- grid
   h+=`<div class="card" style="margin-top:14px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px"><h2 style="margin:0">✍️ Baholash jadvali</h2>""")
 rep("""      const ph=c.k==='od'?'0!':c.k==='pend'?'…':'';""","""      const sb=c.k!=='score'&&c.k!=='abs'&&(tk.submitted||{})[s.id];const ph=sb?'🙋':c.k==='od'?'0!':c.k==='pend'?'…':'';""")
 rep("""placeholder="${ph}" title="${esc(tip)}" inputmode="text" autocomplete="off" style="background:${bg};""","""placeholder="${ph}" title="${esc(sb?'🙋 O‘quvchi «Bajardim» dedi — tekshirib foiz yozing':tip)}" inputmode="text" autocomplete="off" style="background:${sb?'#e6f0ff':bg};${sb?'box-shadow:inset 0 0 0 2px #1d4fb8;':''}""")
-rep("""  return `${dl}<div class="grid2"><div class="card"><h2>➕ O‘quvchi qo‘shish</h2>""","""  return `${codesBlock()}${dl}<div class="grid2"><div class="card"><h2>➕ O‘quvchi qo‘shish</h2>""")
-rep("""  if(a==='parentCard'){openParentCard(el.dataset.id);return;}""","""  if(['codesOpen','codesClose','codeCopy','codesCopyAll','codeReset','subDismiss'].includes(a)){await codesAction(a,el);return;}
+rep("""  return `${dl}<div class="grid2"><div class="card"><h2>➕ O‘quvchi qo‘shish</h2>""","""  return `${linkBlock()}${codesBlock()}${dl}<div class="grid2"><div class="card"><h2>➕ O‘quvchi qo‘shish</h2>""")
+rep("""  if(a==='parentCard'){openParentCard(el.dataset.id);return;}""","""  if(['lnkOpen','lnkDo','lnkUn','lnkManual'].includes(a)){await linkAction(a,el);return;}
+  if(['codesOpen','codesClose','codeCopy','codesCopyAll','codeReset','subDismiss'].includes(a)){await codesAction(a,el);return;}
   if(['addTeacher','viewAs','resetPw','toggleUser','copyPw','closePw','copyRank'].includes(a)){await adminAction(a,el);return;}
   if(a==='parentCard'){openParentCard(el.dataset.id);return;}""")
 rep("""  if(t.dataset.f){S.form[t.dataset.f]=t.value;}

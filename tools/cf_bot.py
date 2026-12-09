@@ -38,7 +38,7 @@ def pull(outdir):
     except Exception as e: print("schedules:", e)
     print("olindi:", names)
 
-def push(main_file, compat=None):
+def push(main_file, compat=None, extra=()):
     s = json.loads(req(BASE + "/settings")[0])["result"]
     meta = {"main_module": "worker.js", "compatibility_date": compat or s.get("compatibility_date") or "2026-11-07",
             "compatibility_flags": s.get("compatibility_flags") or [],
@@ -48,6 +48,9 @@ def push(main_file, compat=None):
     code = open(main_file, "rb").read()
     parts = [("metadata", "blob", "application/json", json.dumps(meta).encode()),
              ("worker.js", "worker.js", "application/javascript+module", code)]
+    for f in extra:  # qo'shimcha modullar (masalan baho: card.mjs, fonts.mjs, resvg.mjs, resvg.wasm)
+        bn = os.path.basename(f); ct = "application/wasm" if bn.endswith(".wasm") else "application/javascript+module"
+        parts.append((bn, bn, ct, open(f, "rb").read()))
     body = b""
     for name, fn, ct, data in parts:
         body += f"--{bnd}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{fn}\"\r\nContent-Type: {ct}\r\n\r\n".encode() + data + b"\r\n"
@@ -59,4 +62,4 @@ def push(main_file, compat=None):
 
 if __name__ == "__main__":
     if sys.argv[1] == "pull": pull(sys.argv[2])
-    else: push(sys.argv[2])
+    else: push(sys.argv[2], extra=sys.argv[3:])

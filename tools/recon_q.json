@@ -1,2 +1,0 @@
-{"ilmzor_baho": ["SELECT name, sql FROM sqlite_master WHERE type='table'", "SELECT id, teacher_id, data FROM docs WHERE coll='students'", "SELECT id, name, role FROM users", "SELECT student_id, SUM(amount) s, COUNT(*) c FROM coins GROUP BY student_id", "SELECT student_id, code FROM codes", "SELECT student_id, tg FROM claims", "SELECT coll, COUNT(*) FROM docs GROUP BY coll"],
- "ilmzor_test": ["SELECT name, sql FROM sqlite_master WHERE type='table'"]}
