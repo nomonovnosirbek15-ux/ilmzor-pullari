@@ -30,3 +30,12 @@ Bot sirlari (BOT_TOKEN va b.) Cloudflare'da Secret sifatida turadi — kodda yo'
 * `ilmzor-test-bot` worker'ida `/app` — o'quvchi sahifasi (`/men`) Telegram ichida. Kirish Telegram `initData` imzosi bilan (BOT_TOKEN), kod `baho_link` jadvalidan olinadi.
 * Botdagi pastki chap «📱 Ilova» tugmasi (setChatMenuButton, `appcfg.menu=v1`) va «📝 Vazifalarim» xabaridagi «📱 Ilovada ochish».
 * Kod: `bot/miniapp.js` (bot worker oxiriga qo'shilgan qism).
+
+## 📝 Uy vazifasi — bot testi orqali avtomatik tekshirish (2026-12-09)
+- Ustoz ilovada «➕ Yangi test» → 8-band «📝 Uy vazifasi»da guruhni tanlaydi (yoki tayyor test sahifasida «📝 Uy vazifasi» kartasidan bogʻlaydi).
+  Bot baho'da shu guruhga «Uy vazifasi» turidagi vazifa ochadi: max = savollar soni, `botTest` = test kodi.
+- Ustoz bot va baho'da **bir xil telefon raqam** bilan boʻlishi kerak (bot profilidagi raqam ↔ baho foydalanuvchi raqami).
+- Oʻquvchi topshirishi bilan: ball, foiz, har savol boʻyicha toʻgʻri javob darhol koʻrinadi; ball vazifaga yoziladi (`/api/bot/hw/grade`), `subs`ga topshirgan vaqti, coinlar qayta hisoblanadi.
+- Ustoz oʻzi qoʻl bilan baho qoʻygan boʻlsa — bot ustiga yozmaydi. Kalit oʻzgarsa, bot qoʻygan ballar qayta hisoblanadi.
+- Oʻquvchi baho kodiga ulanmagan boʻlsa: ism-familiya orqali avtomatik ulanishga urinadi; boʻlmasa, «Vazifalar va reyting»ga kirgach eski natijalari oʻzi yuboriladi.
+- Baho endpointlari (faqat BAHO binding): `/api/bot/hw/groups`, `/api/bot/hw/create`, `/api/bot/hw/grade`. Bot: `tests.task_id`, `tests.hw_group`.

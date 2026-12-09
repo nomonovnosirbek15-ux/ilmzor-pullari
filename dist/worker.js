@@ -483,6 +483,51 @@ export default {
       }
       if (url.hostname === 'baho' && M === 'GET' && p === '/api/bot/events') return json(await botEvents(env, Number(url.searchParams.get('since')) || 0));
       if (url.hostname === 'baho' && M === 'GET' && p === '/api/bot/backup') return json(await dbDump(env));
+      // bot-only: uy vazifasini botdagi test orqali tekshirish (ustoz guruh tanlaydi, o'quvchi natijasi vazifaga yoziladi)
+      if (url.hostname === 'baho' && M === 'POST' && p.startsWith('/api/bot/hw/')) {
+        const b = await req.json().catch(() => ({}));
+        const staff = async () => { const ph = normPhone(b.phone); if (!ph || ph.length < 9) return null; return await env.DB.prepare('SELECT id,name,role FROM users WHERE phone=? AND active=1').bind(ph).first(); };
+        if (p === '/api/bot/hw/groups') {
+          const t = await staff(); if (!t) return err('Telefon raqamingiz Vazifalar tizimidagi ustozlar ro‘yxatida topilmadi', 404, 'not_found');
+          const q = t.role === 'admin' ? env.DB.prepare("SELECT d.id,d.data,d.teacher_id,u.name tname FROM docs d LEFT JOIN users u ON u.id=d.teacher_id WHERE d.coll='students'")
+            : env.DB.prepare("SELECT d.id,d.data,d.teacher_id,u.name tname FROM docs d LEFT JOIN users u ON u.id=d.teacher_id WHERE d.coll='students' AND d.teacher_id=?").bind(t.id);
+          const { results } = await q.all(); const g = {};
+          for (const r of results) { const d = JSON.parse(r.data); if (d.archived) continue; const k = r.teacher_id + '|' + (d.group || 'Guruhsiz'); (g[k] = g[k] || { key: k, group: d.group || 'Guruhsiz', teacher: r.tname || '', n: 0 }).n++; }
+          return json({ me: { name: t.name, role: t.role }, groups: Object.values(g).sort((a, c) => (a.teacher + a.group).localeCompare(c.teacher + c.group)) });
+        }
+        if (p === '/api/bot/hw/create') {
+          const t = await staff(); if (!t) return err('Telefon raqamingiz Vazifalar tizimidagi ustozlar ro‘yxatida topilmadi', 404, 'not_found');
+          const [tid, ...gp] = String(b.group || '').split('|'); const gname = gp.join('|');
+          if (!tid || (t.role !== 'admin' && tid !== t.id)) return err('Guruh topilmadi', 404, 'not_found');
+          const { results } = await env.DB.prepare("SELECT id,data FROM docs WHERE coll='students' AND teacher_id=?").bind(tid).all();
+          const ids = results.filter(r => { const d = JSON.parse(r.data); return !d.archived && (d.group || 'Guruhsiz') === gname; }).map(r => r.id);
+          if (!ids.length) return err('Bu guruhda o‘quvchi yo‘q');
+          const max = Math.max(1, Math.min(200, Math.round(Number(b.max) || 10)));
+          const id = 'bt' + rid(10);
+          const data = { title: String(b.title || 'Uy vazifasi').slice(0, 80), type: 'Uy vazifasi', date: tashkentToday(), max, note: `Botdagi test: ${String(b.test || '')} — o‘quvchilar javobini botga yuboradi, ball avtomatik qo‘yiladi`, studentIds: ids, scores: {}, absent: {}, owed: {}, botTest: String(b.test || ''), bsrc: {} };
+          await env.DB.prepare('INSERT INTO docs(coll,id,teacher_id,data,updated) VALUES(?,?,?,?,?)').bind('tasks', id, tid, JSON.stringify(data), Date.now()).run();
+          return json({ taskId: id, group: gname, n: ids.length, max });
+        }
+        if (p === '/api/bot/hw/grade') {
+          const s = await studentByCode(env, b.code); if (!s) return err('Kod topilmadi', 404, 'not_found');
+          const t = await getDoc(env, 'tasks', String(b.taskId || '')); if (!t) return err('Vazifa topilmadi', 404, 'not_found');
+          const d = t.data; const sid = pidsOf(await personMap(env), s.id).find(x => (d.studentIds || []).includes(x));
+          if (!sid) return json({ status: 'notin' });
+          const total = Number(b.total) || 0, ok = Math.max(0, Number(b.correct) || 0); if (!total) return err('Natija yo‘q');
+          const max = Number(d.max) || 0, pct = Math.round(Math.min(100, ok / total * 100));
+          const ball = Math.round(Math.min(1, ok / total) * max * 10) / 10;
+          const v = (d.scores || {})[sid]; const bs = d.bsrc || {};
+          if (v !== undefined && v !== null && v !== '' && !bs[sid]) return json({ status: 'already', ball: Number(v), max, pct: max ? Math.round(Math.min(100, Number(v) / max * 100)) : null });
+          d.scores = { ...(d.scores || {}), [sid]: ball }; d.bsrc = { ...bs, [sid]: 1 };
+          if ((d.absent || {})[sid]) { d.absent = { ...d.absent }; delete d.absent[sid]; }
+          if ((d.owed || {})[sid]) { d.owed = { ...d.owed }; delete d.owed[sid]; }
+          await env.DB.prepare("UPDATE docs SET data=?, updated=? WHERE coll='tasks' AND id=?").bind(JSON.stringify(d), Date.now(), String(b.taskId)).run();
+          if (!b.regrade) await env.DB.prepare('INSERT OR IGNORE INTO subs(task_id,student_id,ts) VALUES(?,?,?)').bind(String(b.taskId), sid, Number(b.ts) || Date.now()).run();
+          await syncTaskCoins(env, String(b.taskId));
+          return json({ status: 'ok', ball, max, pct, title: d.title || 'Vazifa' });
+        }
+        return err('Topilmadi', 404, 'not_found');
+      }
       // bot-only (reachable just through the service binding, host "baho"): student gets own code by name
       if (p === '/api/bot/claim' && M === 'POST') {
         if (url.hostname !== 'baho') return err('Topilmadi', 404, 'not_found');
