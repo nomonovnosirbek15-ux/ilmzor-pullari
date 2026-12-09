@@ -1,0 +1,26 @@
+name: Ilmzor test boti — jonli tekshiruv
+on:
+  push:
+    branches: [ilmzor-baho]
+    paths: ['bot/.verify', '.github/workflows/testbot-verify.yml']
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: b0602a7617294e15c7db49efb3a23597
+      U: https://ilmzor-test-bot.nomonovnosirbek15.workers.dev
+    steps:
+      - name: Sahifalar
+        run: |
+          echo "/ : $(curl -s $U/)"
+          code=$(curl -s -o app.html -w '%{http_code}' $U/app); echo "/app : $code"
+          grep -c "tbars(" app.html && grep -c "Ota-onani ulash" app.html && grep -c "Qolgan vaqt" app.html
+          echo "api (imzosiz): $(curl -s -X POST $U/app/api/t_open -H 'content-type: application/json' -d '{}')"
+          echo "webhook (sirsiz): $(curl -s -o /dev/null -w '%{http_code}' -X POST $U/ -d '{}')"
+      - name: Jonli loglar (cron, 2 daqiqa)
+        run: |
+          timeout 130 npx -y wrangler@4 tail ilmzor-test-bot --format pretty > tail.log 2>&1 || true
+          tail -60 tail.log
+          if grep -E "finishExpired|v3_saralash|migratsiya|Exception|TypeError|ReferenceError" tail.log; then echo "XATO TOPILDI"; exit 1; fi
+          grep -qi "scheduled\|cron\|\* \* \* \* \*" tail.log && echo "cron ishladi, xato yoʻq"
