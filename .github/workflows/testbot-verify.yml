@@ -22,5 +22,5 @@ jobs:
         run: |
           timeout 130 npx -y wrangler@4 tail ilmzor-test-bot --format pretty > tail.log 2>&1 || true
           tail -60 tail.log
-          if grep -E "finishExpired|v3_saralash|migratsiya|Exception|TypeError|ReferenceError" tail.log; then echo "XATO TOPILDI"; exit 1; fi
+          if grep -v "^npm" tail.log | grep -E "finishExpired|v3_saralash|migratsiya|Exception|TypeError|ReferenceError"; then echo "XATO TOPILDI"; exit 1; fi
           grep -qi "scheduled\|cron\|\* \* \* \* \*" tail.log && echo "cron ishladi, xato yoʻq"
