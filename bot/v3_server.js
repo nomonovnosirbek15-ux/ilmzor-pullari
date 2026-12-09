@@ -112,6 +112,14 @@ async function v3Db(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS plink (code TEXT PRIMARY KEY, sid INTEGER UNIQUE, created INTEGER)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS parents (sid INTEGER, pid INTEGER, pname TEXT, created INTEGER, PRIMARY KEY (sid, pid))'),
   ]);
+  // bir martalik: CEO ning 30 talik saralash testlari — 50 daqiqa (5-sinf rasmiy vaqti) va mashq uchun qayta-qayta
+  try {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS bot_kv (k TEXT PRIMARY KEY, v TEXT)').run();
+    if (!(await env.DB.prepare("SELECT 1 FROM bot_kv WHERE k = 'v3_saralash'").first())) {
+      await env.DB.prepare("UPDATE tests SET tlimit = 50, retake = 1 WHERE n = 30 AND tlimit IS NULL AND created < ? AND teacher_id IN (SELECT id FROM users WHERE role = 'ceo')").bind(Date.parse('2026-12-09T05:00:00Z')).run();
+      await env.DB.prepare("INSERT OR REPLACE INTO bot_kv (k, v) VALUES ('v3_saralash', ?)").bind(String(Date.now())).run();
+    }
+  } catch (e) { console.log('v3_saralash', e && e.message); }
   v3Db.ok = true;
 }
 const fmtSecs = (s) => { s = Math.max(0, Math.round(s || 0)); const m = Math.floor(s / 60); return m ? `${m} daq ${s % 60} s` : `${s} s`; };

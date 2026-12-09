@@ -115,7 +115,7 @@ function tbars(list){return list.slice(0,10).map(function(x){return '<div class=
   '<label>6. Javob variantlari</label><div class="chips">'+ch('op',0,'A–D')+ch('op',5,'A–E')+'</div>'+
   '<label>7. Mavzular (ixtiyoriy)</label><textarea id="ttop" style="min-height:60px" placeholder="1-5: Kasrlar; 6-10: Tenglamalar">'+esc(F.tp||'')+'</textarea><div class="muted">Oʻquvchi va siz qaysi mavzu qiyin ekanini koʻrasiz.</div>'+
   '<div class="err" id="er"></div><button class="btn aq" id="tcreate">✅ Testni yaratish</button></div>';};
-var TLS=[[0,'♾ Cheksiz'],[15,'15 daq'],[30,'30 daq'],[45,'45 daq'],[60,'1 soat'],[90,'1,5 soat'],[120,'2 soat'],[180,'3 soat']];
+var TLS=[[0,'♾ Cheksiz'],[15,'15 daq'],[30,'30 daq'],[45,'45 daq'],[50,'50 daq'],[60,'1 soat'],[90,'1,5 soat'],[120,'2 soat'],[180,'3 soat']];
 """
     s = s.replace(old_new, new_new)
     old_kl = cut("function keyLen(s){", "\nVIEWS.tt_view=function(){")

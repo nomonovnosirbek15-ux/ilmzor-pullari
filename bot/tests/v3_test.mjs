@@ -72,3 +72,11 @@ await W.handle({message:{message_id:9,from:{id:23,first_name:'Gul'},chat:{id:23,
 TG.length=0; await W.handle({message:{message_id:8,from:{id:23,first_name:'Gul'},chat:{id:23,type:'private'},text:code}},env);
 ok(TG.some(x=>x.body.reply_markup&&JSON.stringify(x.body.reply_markup).includes('#t='+code)),'chatda: ilovada ochish tugmasi');
 console.log(JSON.stringify(TG.map(x=>[x.m,x.body.text&&x.body.text.slice(0,80),x.body.reply_markup])).slice(0,800));
+// saralash testlari migratsiyasi
+db.exec("DELETE FROM bot_kv WHERE k='v3_saralash'");
+db.prepare("UPDATE users SET role='ceo' WHERE id=10").run();
+db.prepare("INSERT INTO tests (code,title,teacher_id,files,answer_key,n,open,created) VALUES ('SR01','Saralash 1',10,'[]',?,30,1,?)").run('a'.repeat(30), Date.parse('2026-11-20'));
+db.prepare("INSERT INTO tests (code,title,teacher_id,files,answer_key,n,open,created) VALUES ('SR02','Boshqa',10,'[]',?,20,1,?)").run('a'.repeat(20), Date.parse('2026-11-20'));
+const W2=await import('./worker.mjs?2'); await W2.finishExpired(env);
+const sr=db.prepare("SELECT code,tlimit,retake FROM tests WHERE code IN ('SR01','SR02') ORDER BY code").all();
+ok(sr[0].tlimit===50&&sr[0].retake===1&&sr[1].tlimit===null,'saralash testlari: 50 daqiqa + mashq '+JSON.stringify(sr));
