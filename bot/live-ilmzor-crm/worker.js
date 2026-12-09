@@ -368,8 +368,17 @@ async function handlePanelApi(req, env, url, checkInitData2) {
     if (sid2) {
       await db.prepare(`UPDATE p_students SET ${f.map((k) => k + "=?").join(",")}, phone=?, parent_phone=?, extra_phone=? WHERE id=?`).bind(...vals, normPhone(body.phone), normPhone(body.parent_phone) || null, normPhone(body.extra_phone) || null, sid2).run();
     } else {
-      const dup = await db.prepare(`SELECT id, name FROM p_students WHERE phone=? AND active=1`).bind(normPhone(body.phone)).first();
-      if (dup && !body.force) return J({ error: `Bu raqam bilan talaba bor: ${dup.name}`, duplicate: dup.id }, 409);
+      // bitta o'quvchi ikkinchi fanga kelsa — yangi talaba emas, mavjudiga yangi guruh qo'shiladi
+      const dups = (await db.prepare(`SELECT id, name FROM p_students WHERE phone=? AND active=1`).bind(normPhone(body.phone)).all()).results;
+      const same = dups.find((d) => crmNameKey(d.name) === crmNameKey(body.name));
+      if (same) {
+        if (!body.force) return J({ error: `${same.name} allaqachon talaba. Yangi talaba yaratilmaydi — ${body.group_id ? "u tanlangan guruhga ham qo'shiladi (bitta o'quvchi, bir nechta fan)" : "mavjud kartasi ochiladi"}. Davom etasizmi?`, duplicate: same.id }, 409);
+        if (body.group_id) { const er = await enroll(db, me, same.id, Number(body.group_id), body.status || "sinov", body.date || todayT()); if (er && er.error) return bad(er.error); }
+        await hist(db, same.id, null, "qayta yozildi (yangi fan/guruh)", me.id);
+        return J({ ok: true, id: same.id, existing: true });
+      }
+      const dup = dups[0];
+      if (dup && !body.force) return J({ error: `Bu raqam bilan boshqa talaba bor: ${dup.name} (aka-uka/opa-singil bo'lsa — davom eting)`, duplicate: dup.id }, 409);
       const r = await db.prepare(`INSERT INTO p_students (${f.join(",")}, phone, parent_phone, extra_phone, lead_id, created_at) VALUES (${f.map(() => "?").join(",")},?,?,?,?,?)`).bind(...vals, normPhone(body.phone), normPhone(body.parent_phone) || null, normPhone(body.extra_phone) || null, body.lead_id || null, nowIso()).run();
       sid2 = r.meta.last_row_id;
       await hist(db, sid2, null, body.lead_id ? "liddan talaba yaratildi" : "talaba yaratildi", me.id);
@@ -871,6 +880,13 @@ async function handlePanelApi(req, env, url, checkInitData2) {
     if (!l) return bad("Lid topilmadi", 404);
     const ex = await db.prepare(`SELECT id FROM p_students WHERE lead_id=?`).bind(lid).first();
     if (ex) return J({ ok: true, id: ex.id });
+    // shu o'quvchi boshqa fandan allaqachon o'qiyotgan bo'lsa (telefon + ism bir xil) — yangi talaba yaratilmaydi
+    const same = normPhone(l.phone) ? (await db.prepare(`SELECT id, name FROM p_students WHERE phone=? AND active=1`).bind(normPhone(l.phone)).all()).results.find((d) => crmNameKey(d.name) === crmNameKey(l.name)) : null;
+    if (same) {
+      await hist(db, same.id, null, "yangi lid (" + [l.fan, l.sinf && l.sinf + "-sinf"].filter(Boolean).join(", ") + ") — mavjud talabaga qo'shildi", me.id);
+      if (body.group_id) { const er = await enroll(db, me, same.id, Number(body.group_id), body.status || "sinov", body.date || todayT()); if (er && er.error) return bad(er.error); }
+      return J({ ok: true, id: same.id, existing: true });
+    }
     const r = await db.prepare(`INSERT INTO p_students (name, phone, note, lead_id, created_at) VALUES (?,?,?,?,?)`).bind(l.name, normPhone(l.phone), [l.fan, l.sinf && l.sinf + "-sinf", l.vaqt, l.note].filter(Boolean).join(" \xB7 "), lid, nowIso()).run();
     const s = r.meta.last_row_id;
     await hist(db, s, null, "liddan talaba yaratildi", me.id);
@@ -879,6 +895,7 @@ async function handlePanelApi(req, env, url, checkInitData2) {
   }
   return bad("Topilmadi", 404);
 }
+function crmNameKey(s) { return String(s || "").toLowerCase().replace(/[\u2018\u2019\u02BB\u02BC`']/g, "").replace(/x/g, "h").replace(/[^a-z\u0430-\u044f\u0451 ]/g, "").split(/\s+/).filter(Boolean).sort().join(" "); }
 async function enroll(db, me, studentId, groupId, status, date) {
   const g = await db.prepare(`SELECT * FROM p_groups WHERE id=? AND active=1`).bind(groupId).first();
   if (!g) return { error: "Guruh topilmadi" };
