@@ -94,6 +94,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try { const tr = await tbRoute(request, url, env); if (tr) return tr; const ar = await miniApp(request, url, env); if (ar) return ar; } catch (e) { console.log('app', e && e.stack || e); return new Response(JSON.stringify({error: 'Xatolik, qayta urinib koʻring'}), {status: 500, headers: {'content-type': 'application/json'}}); }
+    if (request.method === 'GET' && url.pathname === '/diag4') { await ensureDb(env); const ts = (await env.DB.prepare("SELECT code, title, n, created, tlimit FROM tests WHERE n = 30 ORDER BY created").all()).results || []; return new Response(JSON.stringify(ts.map((t) => ({c: t.code.slice(0, 2) + '**', title: t.title, at: new Date(t.created).toISOString(), tl: t.tlimit})), null, 1), {headers: {'content-type': 'application/json'}}); }
     if (request.method === 'GET' && url.pathname === '/setup') return setup(url, env);
     if (request.method === 'GET' && url.pathname === '/v') {
       if (!(await vcheck(url.searchParams, env))) return new Response('Vaucher havolasi yaroqsiz. Botdan qayta oching.', {status: 403, headers: {'content-type': 'text/plain; charset=utf-8'}});
