@@ -17,7 +17,7 @@ jobs:
           code=$(curl -s -o app.html -w '%{http_code}' $U/app); echo "/app : $code"
           grep -c "tbars(" app.html && grep -c "Ota-onani ulash" app.html && grep -c "Qolgan vaqt" app.html
           echo "api (imzosiz): $(curl -s -X POST $U/app/api/t_open -H 'content-type: application/json' -d '{}')"
-          curl -s $U/diag3 | head -c 20000; echo
+          grep -c "pdfLoad" app.html; echo "diag3: $(curl -s $U/diag3 | head -c 60)"
           echo "webhook (sirsiz): $(curl -s -o /dev/null -w '%{http_code}' -X POST $U/ -d '{}')"
       - name: Jonli loglar (cron, 2 daqiqa)
         run: |
