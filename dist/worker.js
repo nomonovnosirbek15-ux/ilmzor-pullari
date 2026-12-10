@@ -449,6 +449,30 @@ async function studentView1(env, s) {
   const pick = r => { const x = r.list.find(y => y.sid === sid); return x ? { pct: x.pct, ball: x.ball, max: x.max, rankGroup: x.rankGroup, groupSize: x.groupSize, rankCenter: x.rankCenter, total: r.total, oylik: x.oylik } : null; };
   return { student: { name: s.data.name, group: s.data.group || 'Guruhsiz', teacher: tu ? tu.name : '' }, today, month: pick(rm), week: pick(rw), from: rm.from, to: rm.to, tasks, oylik, coins: await studentCoins(env, s) };
 }
+// bot testi natijasini vazifaga yozish (bir vaqtda bir nechta o'quvchi topshirsa ham ball yo'qolmaydi)
+async function botGradeTask(env, taskId, sid, ok, total, regrade, ts) {
+  for (let i = 0; i < 8; i++) {
+    const row = await env.DB.prepare("SELECT data,updated FROM docs WHERE coll='tasks' AND id=?").bind(taskId).first();
+    if (!row) return { status: 'notask' };
+    const d = JSON.parse(row.data); if (!(d.studentIds || []).includes(sid)) return { status: 'notin' };
+    const max = Number(d.max) || 0, pct = Math.round(Math.min(100, ok / total * 100));
+    const ball = Math.round(Math.min(1, ok / total) * max * 10) / 10;
+    const v = (d.scores || {})[sid]; const bs = d.bsrc || {};
+    if (v !== undefined && v !== null && v !== '' && !bs[sid]) return { status: 'already', ball: Number(v), max, pct: max ? Math.round(Math.min(100, Number(v) / max * 100)) : null };
+    if (!(bs[sid] && Number(v) === ball)) {
+      d.scores = { ...(d.scores || {}), [sid]: ball }; d.bsrc = { ...bs, [sid]: 1 };
+      if ((d.absent || {})[sid]) { d.absent = { ...d.absent }; delete d.absent[sid]; }
+      if ((d.owed || {})[sid]) { d.owed = { ...d.owed }; delete d.owed[sid]; }
+      const r = await env.DB.prepare("UPDATE docs SET data=?, updated=? WHERE coll='tasks' AND id=? AND updated=?").bind(JSON.stringify(d), Math.max(Date.now(), Number(row.updated) + 1), taskId, row.updated).run();
+      if (!(r.meta && r.meta.changes)) continue;
+    }
+    if (!regrade) await env.DB.prepare('INSERT OR IGNORE INTO subs(task_id,student_id,ts) VALUES(?,?,?)').bind(taskId, sid, Number(ts) || Date.now()).run();
+    await syncTaskCoins(env, taskId);
+    return { status: 'ok', ball, max, pct, title: d.title || 'Vazifa' };
+  }
+  return { status: 'busy' };
+}
+async function shortHash(t) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(h)].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join(''); }
 const norm = s => String(s || '').toLowerCase().replace(/[‘’ʻʼ`']/g, '').replace(/\s+/g, ' ').trim();
 
 /* ---------- main ---------- */
@@ -514,17 +538,36 @@ export default {
           const d = t.data; const sid = pidsOf(await personMap(env), s.id).find(x => (d.studentIds || []).includes(x));
           if (!sid) return json({ status: 'notin' });
           const total = Number(b.total) || 0, ok = Math.max(0, Number(b.correct) || 0); if (!total) return err('Natija yo‘q');
-          const max = Number(d.max) || 0, pct = Math.round(Math.min(100, ok / total * 100));
-          const ball = Math.round(Math.min(1, ok / total) * max * 10) / 10;
-          const v = (d.scores || {})[sid]; const bs = d.bsrc || {};
-          if (v !== undefined && v !== null && v !== '' && !bs[sid]) return json({ status: 'already', ball: Number(v), max, pct: max ? Math.round(Math.min(100, Number(v) / max * 100)) : null });
-          d.scores = { ...(d.scores || {}), [sid]: ball }; d.bsrc = { ...bs, [sid]: 1 };
-          if ((d.absent || {})[sid]) { d.absent = { ...d.absent }; delete d.absent[sid]; }
-          if ((d.owed || {})[sid]) { d.owed = { ...d.owed }; delete d.owed[sid]; }
-          await env.DB.prepare("UPDATE docs SET data=?, updated=? WHERE coll='tasks' AND id=?").bind(JSON.stringify(d), Date.now(), String(b.taskId)).run();
-          if (!b.regrade) await env.DB.prepare('INSERT OR IGNORE INTO subs(task_id,student_id,ts) VALUES(?,?,?)').bind(String(b.taskId), sid, Number(b.ts) || Date.now()).run();
-          await syncTaskCoins(env, String(b.taskId));
-          return json({ status: 'ok', ball, max, pct, title: d.title || 'Vazifa' });
+          return json(await botGradeTask(env, String(b.taskId), sid, ok, total, !!b.regrade, b.ts));
+        }
+        // har qanday bot testi: o'quvchi bizning ro'yxatda bo'lsa — guruhidagi «Test» vazifasiga (faqat yechganlar) avtomatik yoziladi
+        if (p === '/api/bot/hw/auto') {
+          const s = await studentByCode(env, b.code); if (!s) return err('Kod topilmadi', 404, 'not_found');
+          const test = String(b.test || '').replace(/[^\w-]/g, '').slice(0, 40); if (!test) return err('Test kodi yo‘q');
+          const total = Number(b.total) || 0, ok = Math.max(0, Number(b.correct) || 0); if (!total) return err('Natija yo‘q');
+          const pids = pidsOf(await personMap(env), s.id);
+          const { results } = await env.DB.prepare(`SELECT id,data,teacher_id FROM docs WHERE coll='students' AND id IN (${pids.map(() => '?').join(',')})`).bind(...pids).all();
+          const recs = results.map(r => ({ id: r.id, d: JSON.parse(r.data), t: r.teacher_id })).filter(x => !x.d.archived);
+          if (!recs.length) return json({ status: 'notin' });
+          const au = await staff(); // testni tuzgan ustoz shu o'quvchining ustozi bo'lsa — o'sha guruhga
+          const rec = (au && recs.find(x => x.t === au.id)) || recs.find(x => x.id === s.id) || recs[0];
+          const group = rec.d.group || 'Guruhsiz';
+          const id = 'ba' + await shortHash(rec.t + '|' + group + '|' + test);
+          const ts = Number(b.ts) || Date.now();
+          for (let i = 0; i < 8; i++) {
+            const row = await env.DB.prepare("SELECT data,updated FROM docs WHERE coll='tasks' AND id=?").bind(id).first();
+            if (!row) {
+              const data = { title: String(b.title || 'Test').slice(0, 80), type: 'Test', date: tashDate(ts), max: Math.max(1, Math.min(200, Math.round(total))), note: `Botdagi test: ${test} — o‘quvchi @ilmzor_test_bot da yechdi, ball avtomatik qo‘yildi (faqat yechganlar ro‘yxatda)`, studentIds: [rec.id], scores: {}, absent: {}, owed: {}, botTest: test, bsrc: {}, auto: 1 };
+              const r = await env.DB.prepare('INSERT OR IGNORE INTO docs(coll,id,teacher_id,data,updated) VALUES(?,?,?,?,?)').bind('tasks', id, rec.t, JSON.stringify(data), Date.now()).run();
+              if (r.meta && r.meta.changes) break; continue;
+            }
+            const d = JSON.parse(row.data); if ((d.studentIds || []).includes(rec.id)) break;
+            d.studentIds = [...(d.studentIds || []), rec.id];
+            const r = await env.DB.prepare("UPDATE docs SET data=?, updated=? WHERE coll='tasks' AND id=? AND updated=?").bind(JSON.stringify(d), Math.max(Date.now(), Number(row.updated) + 1), id, row.updated).run();
+            if (r.meta && r.meta.changes) break;
+          }
+          const g = await botGradeTask(env, id, rec.id, ok, total, !!b.regrade, ts);
+          return json({ ...g, taskId: id, group });
         }
         return err('Topilmadi', 404, 'not_found');
       }

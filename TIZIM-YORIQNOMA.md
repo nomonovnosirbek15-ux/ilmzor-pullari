@@ -39,3 +39,11 @@ Bot sirlari (BOT_TOKEN va b.) Cloudflare'da Secret sifatida turadi — kodda yo'
 - Ustoz oʻzi qoʻl bilan baho qoʻygan boʻlsa — bot ustiga yozmaydi. Kalit oʻzgarsa, bot qoʻygan ballar qayta hisoblanadi.
 - Oʻquvchi baho kodiga ulanmagan boʻlsa: ism-familiya orqali avtomatik ulanishga urinadi; boʻlmasa, «Vazifalar va reyting»ga kirgach eski natijalari oʻzi yuboriladi.
 - Baho endpointlari (faqat BAHO binding): `/api/bot/hw/groups`, `/api/bot/hw/create`, `/api/bot/hw/grade`. Bot: `tests.task_id`, `tests.hw_group`.
+
+## 🧾 Har qanday bot testi → «Vazifalar» (2026-12-10)
+- Uy vazifasiga bogʻlanmagan test ham: oʻquvchi Vazifalar roʻyxatida boʻlsa (bot kodi ulangan yoki ism-familiya mos), natijasi oʻzi yoziladi.
+- Baho `/api/bot/hw/auto`: oʻquvchi guruhida «Test» turidagi vazifa (`auto: 1`, `botTest`) ochiladi — **faqat yechganlar** roʻyxatda, boshqalarga 0 qoʻyilmaydi.
+  Bir guruh + bir test = bitta vazifa (id `ba` + xesh). Testni tuzgan ustoz shu oʻquvchining ustozi boʻlsa — oʻsha guruhga, aks holda oʻquvchining asosiy guruhiga.
+- Faqat birinchi urinish (mashq urinishlari yozilmaydi). Ustoz qoʻl bilan baho qoʻygan boʻlsa — ustiga yozilmaydi. Kalit oʻzgarsa — qayta hisoblanadi.
+- Bizning oʻquvchi boʻlmasa — hech narsa yozilmaydi, xabar ham chiqmaydi. Bunday testlarda toʻgʻri javoblar oshkor qilinmaydi (faqat uy vazifasida).
+- 10.12.2026 dan oldingi natijalar avtomatik koʻchirilmaydi.

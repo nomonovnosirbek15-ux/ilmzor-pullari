@@ -490,7 +490,7 @@ async function submitAnswers(env, chat, u, t) {
   await setState(env, u, 'idle');
   const hw = await hwPush(env, u, tt, r.ok, r.total).catch(() => ({status: 'err'}));
   const p = pct(r.ok, r.total); const medal = p >= 90 ? '🏆' : p >= 70 ? '👏' : p >= 50 ? '🙂' : '📚';
-  await send(env, chat, `${medal} <b>Natijangiz: ${r.ok} / ${r.total} (${p}%)</b>\n${bar(p)}\n📝 ${esc(tt.title)}\n` + (r.wrong.length ? `❌ Xato savollar: ${r.wrong.join(', ')}` : '✅ Hammasi toʻgʻri! Barakalla!') + (hw && r.wrong.length ? '\n🔑 Toʻgʻri javoblar: ' + hwReview(tt, ans, {}).filter((x) => !x.ok).map((x) => `${x.q}-${x.right}`).join(', ') : '') + (hw ? '\n\n' + hwText(hw) : '') + '\n\n🌱 Ilmzor — bilim bogʻingiz!', menuKb(u));
+  await send(env, chat, `${medal} <b>Natijangiz: ${r.ok} / ${r.total} (${p}%)</b>\n${bar(p)}\n📝 ${esc(tt.title)}\n` + (r.wrong.length ? `❌ Xato savollar: ${r.wrong.join(', ')}` : '✅ Hammasi toʻgʻri! Barakalla!') + (hw && tt.task_id && r.wrong.length ? '\n🔑 Toʻgʻri javoblar: ' + hwReview(tt, ans, {}).filter((x) => !x.ok).map((x) => `${x.q}-${x.right}`).join(', ') : '') + (hw ? '\n\n' + hwText(hw) : '') + '\n\n🌱 Ilmzor — bilim bogʻingiz!', menuKb(u));
   await send(env, tt.teacher_id, `🔔 <b>${esc(u.name)}</b> — ${tt.code} (${esc(tt.title)}): <b>${r.ok}/${r.total}</b> (${p}%)`).catch(() => {});
 }
 
@@ -1342,15 +1342,25 @@ async function bahoBot(env, path, body) {
   const j = await r.json().catch(() => ({})); return {ok: r.ok, status: r.status, j};
 }
 // oʻquvchi natijasini vazifaga yozish. opt: {regrade, ts}
+// bogʻlanmagan testlar: oʻquvchi Vazifalar roʻyxatida boʻlsa — guruhidagi «Test» vazifasiga avtomatik yoziladi
+const AUTO_FROM = Date.UTC(2026, 11, 9, 19); // 10.12.2026 00:00 (Toshkent) — shundan keyingi natijalar
 async function hwPush(env, u, tt, ok, total, opt) {
-  if (!tt || !tt.task_id || !total) return null;
-  if (u.role && u.role !== 'student') return {status: 'staff'};
+  if (!tt || !total) return null;
+  const auto = !tt.task_id;
+  if (auto && !tt.code) return null;
+  if (u.role && u.role !== 'student') return auto ? null : {status: 'staff'};
   let code = await vzLink(env, u);
   if (!code && u.name && String(u.name).trim().split(/\s+/).length >= 2) { // ism-familiya orqali avtomatik ulash
     const c = await bahoBot(env, '/api/bot/claim', {name: u.name, tg: String(u.id)}).catch(() => null);
     if (c && c.ok && c.j.status === 'ok' && c.j.code) { code = c.j.code; await env.DB.prepare('INSERT OR REPLACE INTO baho_link(uid, code, created) VALUES(?, ?, ?)').bind(String(u.id), code, Date.now()).run(); }
   }
-  if (!code) return {status: 'nolink'};
+  if (!code) return auto ? null : {status: 'nolink'};
+  if (auto) {
+    const a = tt.teacher_id ? await env.DB.prepare('SELECT phone FROM users WHERE id = ?').bind(tt.teacher_id).first().catch(() => null) : null;
+    const r = await bahoBot(env, '/api/bot/hw/auto', {code, test: tt.code, title: tt.title || 'Test', phone: (a && a.phone) || '', correct: ok, total, regrade: !!(opt && opt.regrade), ts: opt && opt.ts}).catch(() => null);
+    if (!r || !r.ok || !['ok', 'already'].includes(r.j.status)) return null; // bizning oʻquvchi emas yoki xato — jim
+    return Object.assign(r.j, {auto: 1});
+  }
   const r = await bahoBot(env, '/api/bot/hw/grade', {code, taskId: tt.task_id, correct: ok, total, regrade: !!(opt && opt.regrade), ts: opt && opt.ts}).catch(() => null);
   if (!r || !r.ok) return {status: 'err'};
   return r.j;
@@ -1366,6 +1376,8 @@ function hwReview(tt, ans, w) {
 }
 function hwText(h) {
   if (!h) return '';
+  if (h.status === 'ok' && h.auto) return `📝 Natija «Vazifalar» boʻlimiga yozildi: <b>${h.ball}/${h.max} ball (${h.pct}%)</b>`;
+  if (h.status === 'already' && h.auto) return `📝 «Vazifalar» boʻlimida bu testga ustozingiz baho qoʻygan: <b>${h.ball}/${h.max} ball</b>`;
   if (h.status === 'ok') return `📝 Vazifalar boʻlimiga qoʻyildi: <b>${h.ball}/${h.max} ball (${h.pct}%)</b>`;
   if (h.status === 'already') return `📝 Bu vazifaga ustozingiz allaqachon baho qoʻygan: <b>${h.ball}/${h.max} ball</b>`;
   if (h.status === 'notin') return '📝 Siz bu vazifa berilgan guruh roʻyxatida yoʻqsiz — natija Vazifalar boʻlimiga yozilmadi. Ustozingizga ayting.';
@@ -1376,14 +1388,13 @@ function hwText(h) {
 // oʻquvchi kodini ulagach: avval topshirgan uy vazifasi testlarini yuborish
 async function hwSyncUser(env, uid) {
   const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(+uid).first(); if (!u || (u.role && u.role !== 'student')) return 0;
-  const rows = (await env.DB.prepare('SELECT r.correct, r.total, r.created, t.task_id, t.code FROM results r JOIN tests t ON t.code = r.code WHERE r.user_id = ? AND t.task_id IS NOT NULL').bind(u.id).all()).results || [];
-  let n = 0; for (const r of rows) { const h = await hwPush(env, u, {task_id: r.task_id}, r.correct, r.total, {ts: r.created}); if (h && h.status === 'ok') n++; }
+  const rows = (await env.DB.prepare('SELECT r.correct, r.total, r.created, t.task_id, t.code, t.title, t.teacher_id FROM results r JOIN tests t ON t.code = r.code WHERE r.user_id = ? AND (t.task_id IS NOT NULL OR r.created >= ?)').bind(u.id, AUTO_FROM).all()).results || [];
+  let n = 0; for (const r of rows) { const h = await hwPush(env, u, {task_id: r.task_id, code: r.code, title: r.title, teacher_id: r.teacher_id}, r.correct, r.total, {ts: r.created}); if (h && h.status === 'ok') n++; }
   return n;
 }
 // test boʻyicha hamma natijani (qayta) yuborish
 async function hwSyncTest(env, tt, regrade) {
-  if (!tt.task_id) return {ok: 0, nolink: 0, other: 0};
-  const rows = (await env.DB.prepare('SELECT r.user_id, r.correct, r.total, r.created, u.role, u.name FROM results r LEFT JOIN users u ON u.id = r.user_id WHERE r.code = ?').bind(tt.code).all()).results || [];
+  const rows = (await env.DB.prepare('SELECT r.user_id, r.correct, r.total, r.created, u.role, u.name FROM results r LEFT JOIN users u ON u.id = r.user_id WHERE r.code = ?' + (tt.task_id ? '' : ' AND r.created >= ' + AUTO_FROM)).bind(tt.code).all()).results || [];
   const c = {ok: 0, nolink: 0, other: 0};
   for (const r of rows) {
     const h = await hwPush(env, {id: r.user_id, role: r.role, name: r.name}, tt, r.correct, r.total, {regrade, ts: r.created}).catch(() => null);
@@ -2294,7 +2305,7 @@ async function regradeTest(env, tt) {
     stm.push(env.DB.prepare('UPDATE results SET answers = ?, correct = ? WHERE id = ?').bind(a, check(tt.answer_key, a).ok, r.id));
   }
   for (const part of chunks(stm, 40)) await env.DB.batch(part);
-  if (tt.task_id) await hwSyncTest(env, tt, true).catch((e) => console.log('hw regrade', e));
+  await hwSyncTest(env, tt, true).catch((e) => console.log('hw regrade', e));
   return rs.length;
 }
 async function v3Db(env) {
