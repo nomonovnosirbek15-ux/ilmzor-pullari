@@ -2,7 +2,7 @@
 
 * Bot: @darszorbot · Kanal: @darszor_uz
 * Mini ilova: https://darszor.nomonovnosirbek15.workers.dev/app
-* Cloudflare Worker `darszor` + D1 `darszor-db` + Workers AI
+* Cloudflare Worker `darszor` + Durable Object (SQLite) baza + Workers AI
 
 ## Tuzilishi
 | Fayl | Vazifasi |
@@ -10,7 +10,7 @@
 | `src/worker.src.js` | Bot webhook (`/tg`), API (`/api/*`), Word fayl, alifbo o'giruvchi |
 | `src/app.html` | Telegram Mini App (interfeys doim yangi alifboda) |
 | `build.py` | `dist/worker.js` ni yig'adi |
-| `../tools/darszor_deploy.py` | D1, worker, workers.dev, webhook — avtomatik |
+| `../tools/darszor_deploy.py` | Worker, baza, workers.dev, webhook — avtomatik |
 
 `ilmzor-baho` tarmog'iga `darszor/src/` o'zgarishi push qilinsa, GitHub Actions o'zi Cloudflare'ga yuklaydi.
 Natija: `darszor/deploy-status.json`.

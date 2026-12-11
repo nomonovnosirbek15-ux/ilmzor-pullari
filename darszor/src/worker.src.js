@@ -1,6 +1,6 @@
 // Darszor — maktab o'qituvchilari uchun yordamchi.
 // Cloudflare Worker: Telegram bot (@darszorbot) + Mini App (/app) + API.
-// Bog'lanishlar: DB (D1), AI (Workers AI), BOT_TOKEN (secret).
+// Bog'lanishlar: DBDO (Durable Object, SQLite) yoki DB (D1), AI (Workers AI), BOT_TOKEN (secret).
 // Ixtiyoriy: GEMINI_API_KEY (secret) — bo'lsa, ishlanma Gemini orqali yoziladi.
 
 const APP_HTML = __APP_HTML__;
@@ -76,6 +76,45 @@ async function verifyInitData(env, initData) {
   try { return JSON.parse(p.get("user") || "null"); } catch { return null; }
 }
 
+
+// ---------------------------------------------------------------- baza: Durable Object (SQLite)
+// D1 ga o'xshash kichik adapter: env.DB.prepare(sql).bind(...).run()/first()/all()
+export class DarszorDB {
+  constructor(state) { this.sql = state.storage.sql; }
+  async fetch(request) {
+    const { sql, args, mode } = await request.json();
+    try {
+      const cur = this.sql.exec(sql, ...(args || []));
+      if (mode === "run") {
+        cur.toArray();
+        const id = this.sql.exec("SELECT last_insert_rowid() AS id").toArray()[0];
+        return Response.json({ ok: true, last_row_id: id ? id.id : null });
+      }
+      const rows = cur.toArray();
+      return Response.json({ ok: true, rows });
+    } catch (e) {
+      return Response.json({ ok: false, error: String(e.message || e) }, { status: 500 });
+    }
+  }
+}
+function makeDB(ns) {
+  const stub = ns.get(ns.idFromName("main"));
+  const q = async (sql, args, mode) => {
+    // ?1, ?2 ... raqamli joylarni oddiy ? ga aylantiramiz
+    const idx = [...sql.matchAll(/\?(\d+)/g)].map(m => Number(m[1]) - 1);
+    const a = idx.length ? idx.map(i => args[i]) : args;
+    const r = await stub.fetch("https://db/q", { method: "POST", body: JSON.stringify({ sql: sql.replace(/\?(\d+)/g, "?"), args: a.map(x => (x === undefined ? null : x)), mode }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error("DB: " + j.error);
+    return j;
+  };
+  return { prepare(sql) { let args = []; const st = {
+    bind(...a) { args = a; return st; },
+    async run() { const j = await q(sql, args, "run"); return { meta: { last_row_id: j.last_row_id } }; },
+    async first() { const j = await q(sql, args, "rows"); return j.rows[0] || null; },
+    async all() { const j = await q(sql, args, "rows"); return { results: j.rows }; },
+  }; return st; } };
+}
 // ---------------------------------------------------------------- baza
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, first_name TEXT, username TEXT, name TEXT, subject TEXT, grades TEXT, school TEXT, alphabet TEXT DEFAULT 'old', created_at TEXT, last_seen TEXT)`,
@@ -410,7 +449,8 @@ const LANDING = `<!doctype html><html lang="uz"><head><meta charset="utf-8"><met
 
 // ---------------------------------------------------------------- kirish nuqtasi
 export default {
-  async fetch(request, env) {
+  async fetch(request, env0) {
+    const env = env0.DB ? env0 : { ...env0, DB: env0.DBDO ? makeDB(env0.DBDO) : undefined };
     const url = new URL(request.url);
     const origin = url.origin;
     const path = url.pathname;

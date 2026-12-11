@@ -34,41 +34,33 @@ def save_and_exit(rc=0):
     json.dump(status, open(p, "w"), indent=1, ensure_ascii=False)
     sys.exit(rc)
 
-# 1) D1 baza
-code, j = cf(f"/d1/database?name={DBNAME}")
-dbs = [d for d in (j.get("result") or []) if d.get("name") == DBNAME]
-if dbs:
-    db_id = dbs[0]["uuid"]; log("d1", f"bor: {db_id}")
-else:
-    code, j = cf("/d1/database", "POST", {"name": DBNAME})
-    if not j.get("success"): log("d1_xato", j.get("errors")); save_and_exit(1)
-    db_id = j["result"]["uuid"]; log("d1", f"yaratildi: {db_id}")
-
-# 2) jadvallar
-SCHEMA = [
-  "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, first_name TEXT, username TEXT, name TEXT, subject TEXT, grades TEXT, school TEXT, alphabet TEXT DEFAULT 'old', created_at TEXT, last_seen TEXT)",
-  "CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, grade TEXT, subject TEXT, topic TEXT, lesson_type TEXT, minutes INTEGER, content TEXT, model TEXT, created_at TEXT, day TEXT)",
-  "CREATE INDEX IF NOT EXISTS plans_user ON plans(user_id, id)",
-  "CREATE INDEX IF NOT EXISTS plans_day ON plans(user_id, day)",
-]
-for s in SCHEMA:
-    code, j = cf(f"/d1/database/{db_id}/query", "POST", {"sql": s})
-    if not j.get("success"): log("schema_xato", j.get("errors"))
-log("schema", "tayyor")
+# 1-2) Baza: Durable Object (SQLite) — worker bilan birga yaratiladi, alohida ruxsat kerak emas
 
 # 3) worker yuklash
 code_js = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "darszor", "dist", "worker.js"), "rb").read()
-meta = {"main_module": "worker.js", "compatibility_date": "2026-11-01",
-        "bindings": [{"type": "d1", "name": "DB", "id": db_id}, {"type": "ai", "name": "AI"}],
-        "keep_bindings": ["secret_text"], "observability": {"enabled": True}}
-bnd = "----darszor" + uuid.uuid4().hex
-body = b""
-for name, fn, ct, data in [("metadata", "blob", "application/json", json.dumps(meta).encode()),
-                           ("worker.js", "worker.js", "application/javascript+module", code_js)]:
-    body += f"--{bnd}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{fn}\"\r\nContent-Type: {ct}\r\n\r\n".encode() + data + b"\r\n"
-body += f"--{bnd}--\r\n".encode()
-code, out = req(f"{API}/workers/scripts/{NAME}", "PUT", body, "multipart/form-data; boundary=" + bnd)
-j = json.loads(out)
+def upload(with_migration):
+    meta = {"main_module": "worker.js", "compatibility_date": "2026-11-01",
+            "bindings": [{"type": "durable_object_namespace", "name": "DBDO", "class_name": "DarszorDB"},
+                         {"type": "ai", "name": "AI"}],
+            "keep_bindings": ["secret_text"], "observability": {"enabled": True}}
+    if with_migration:
+        meta["migrations"] = {"new_tag": "v1", "new_sqlite_classes": ["DarszorDB"]}
+    bnd = "----darszor" + uuid.uuid4().hex
+    body = b""
+    for name, fn, ct, data in [("metadata", "blob", "application/json", json.dumps(meta).encode()),
+                               ("worker.js", "worker.js", "application/javascript+module", code_js)]:
+        body += f"--{bnd}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{fn}\"\r\nContent-Type: {ct}\r\n\r\n".encode() + data + b"\r\n"
+    body += f"--{bnd}--\r\n".encode()
+    code, out = req(f"{API}/workers/scripts/{NAME}", "PUT", body, "multipart/form-data; boundary=" + bnd)
+    return json.loads(out)
+
+code, j = cf(f"/workers/scripts/{NAME}/settings")
+first = not j.get("success")          # worker hali yo'q -> birinchi migratsiya kerak
+j = upload(first)
+if not j.get("success") and not first:
+    log("qayta_urinish", j.get("errors")); j = upload(True)
+if not j.get("success") and first:
+    log("qayta_urinish", j.get("errors")); j = upload(False)
 if not j.get("success"): log("worker_xato", j.get("errors")); save_and_exit(1)
 log("worker", f"yuklandi {j['result'].get('modified_on')}")
 
