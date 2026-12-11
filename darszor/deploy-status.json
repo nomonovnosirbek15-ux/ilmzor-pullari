@@ -1,8 +1,8 @@
 {
- "vaqt": "2026-12-11 05:36:14 UTC",
+ "vaqt": "2026-12-11 06:12:40 UTC",
  "qadamlar": [
   {
-   "worker": "yuklandi 2026-12-11T05:36:15.287936Z"
+   "worker": "yuklandi 2026-12-11T06:12:40.515313Z"
   },
   {
    "workers_dev": "yoqildi"
@@ -31,24 +31,18 @@
   {
    "selftest": {
     "ok": true,
-    "ms": 35837,
-    "modellar": {
-     "@cf/openai/gpt-oss-120b": {
-      "ms": 19386,
-      "sifat": null,
-      "xato": "Bad control character in string literal in JSON at position 3651 (line 57 column 208)"
-     },
-     "@cf/meta/llama-3.3-70b-instruct-fp8-fast": {
-      "ms": 16451,
-      "sifat": true,
-      "xato": null
-     }
+    "test": {
+     "ms": 21133,
+     "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+     "savollar": 10,
+     "docx": 71577,
+     "xato": null
     },
     "error": null
    }
   },
   {
-   "app": "200 27762 bayt"
+   "app": "200 36160 bayt"
   }
  ],
  "manzil": "https://darszor.nomonovnosirbek15.workers.dev",
@@ -71,75 +65,125 @@
  },
  "selftest": {
   "ok": true,
-  "ms": 35837,
+  "ms": 21133,
   "models": {
-   "@cf/openai/gpt-oss-120b": {
-    "ms": 19386,
-    "error": "Bad control character in string literal in JSON at position 3651 (line 57 column 208)"
-   },
-   "@cf/meta/llama-3.3-70b-instruct-fp8-fast": {
-    "ms": 16451,
-    "quality": true,
-    "plan": {
-     "mavzu": "Kasrlarni taqqoslash",
-     "maqsadlar": {
-      "talimiy": "O'quvchilar kasrlarni taqqoslashni o'rganishadi",
-      "tarbiyaviy": "O'quvchilarda mantiqiy fikrlash va matematikani amalda qo'llash qobiliyati rivojlantiriladi",
-      "rivojlantiruvchi": "O'quvchilarda mustaqil fikrlash va muammolarni hal qilish qobiliyati mustahkamlanadi"
+   "test": {
+    "ms": 21133,
+    "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "n": 10,
+    "docx": 71577,
+    "questions": [
+     {
+      "savol": "1/2 va 3/4 kasrlarini taqqoslang. Qaysi kasr katta?",
+      "variantlar": [
+       "1/2",
+       "3/4",
+       "Kasrlar teng",
+       "Kasrlar taqqoslanmaydi"
+      ],
+      "togri": 1,
+      "izoh": "3/4 > 1/2"
      },
-     "kutilayotgan_natija": "O'quvchilar kasrlarni taqqoslashni bilishadi va amalda qo'llay olishadi",
-     "metodlar": [
-      "Guruhda ishlash",
-      "Aniq misollar"
-     ],
-     "jihozlar": [
-      "Doska",
-      "Darslik",
-      "Tarqatma"
-     ],
-     "bosqichlar": [
-      {
-       "nomi": "Kirish",
-       "vaqt": 5,
-       "oqituvchi": "O'qituvchi dars boshlanishida o'quvchilarni salomlaydi va bugun nima o'rganilishini aytib beradi",
-       "oquvchi": "O'quvchilar o'qituvchiga salom aytishadi va darsga tayyorlanishadi"
-      },
-      {
-       "nomi": "Kasrlar haqida ma'lumot",
-       "vaqt": 10,
-       "oqituvchi": "O'qituvchi kasrlar haqida ma'lumot beradi va misollar ko'rsatadi",
-       "oquvchi": "O'quvchilar o'qituvchining izohlarini diqqat bilan tinglashadi va eslab qolishadi"
-      },
-      {
-       "nomi": "Kasrlarni taqqoslash",
-       "vaqt": 15,
-       "oqituvchi": "O'qituvchi kasrlarni taqqoslash usullarini o'qitadi va misollar beradi",
-       "oquvchi": "O'quvchilar o'qituvchining misollarini ko'rib, o'z navbatida kasrlarni taqqoslashni urinib ko'rishadi"
-      },
-      {
-       "nomi": "Guruhda ishlash",
-       "vaqt": 10,
-       "oqituvchi": "O'qituvchi o'quvchilarni guruhlarga bo'lib, kasrlarni taqqoslash topshiriqlarini beradi",
-       "oquvchi": "O'quvchilar guruhlarda ishlab, kasrlarni taqqoslash topshiriqlarini bajarishadi"
-      },
-      {
-       "nomi": "Natijalar",
-       "vaqt": 5,
-       "oqituvchi": "O'qituvchi o'quvchilarning ishlarini tekshiradi va darsning asosiy natijalarini aytib beradi",
-       "oquvchi": "O'quvchilar o'z ishlarini tekshirishadi va darsning asosiy natijalarini eslab qolishadi"
-      }
-     ],
-     "mustahkamlash": [
-      "1/2 va 1/3 ni taqqoslang",
-      "2/3 va 3/4 ni taqqoslang",
-      "1/4 va 2/5 ni taqqoslang",
-      "3/5 va 2/3 ni taqqoslang",
-      "1/2 va 3/4 ni taqqoslang",
-      "2/5 va 1/3 ni taqqoslang"
-     ],
-     "uyga_vazifa": "Kasrlarni taqqoslash bo'yicha 10 ta topshiriq",
-     "baholash": "O'quvchilarning darsdagi faoliyati va uyga vazifalari"
-    }
+     {
+      "savol": "2/3 va 3/5 kasrlarini taqqoslang. Qaysi kasr katta?",
+      "variantlar": [
+       "2/3",
+       "3/5",
+       "Kasrlar teng",
+       "Kasrlar taqqoslanmaydi"
+      ],
+      "togri": 0,
+      "izoh": "2/3 > 3/5"
+     },
+     {
+      "savol": "1/4 va 1/6 kasrlarini taqqoslang. Qaysi kasr katta?",
+      "variantlar": [
+       "1/4",
+       "1/6",
+       "Kasrlar teng",
+       "Kasrlar taqqoslanmaydi"
+      ],
+      "togri": 0,
+      "izoh": "1/4 > 1/6"
+     },
+     {
+      "savol": "3/8 va 2/5 kasrlarini taqqoslang. Qaysi kasr katta?",
+      "variantlar": [
+       "3/8",
+       "2/5",
+       "Kasrlar teng",
+       "Kasrlar taqqoslanmaydi"
+      ],
+      "togri": 1,
+      "izoh": "2/5 > 3/8"
+     },
+     {
+      "savol": "1/2 va 2/3 kasrlarini taqqoslang. Qaysi kasr katta?",
+      "variantlar": [
+       "1/2",
+       "2/3",
+       "Kasrlar teng",
+       "Kasrlar taqqoslanmaydi"
+      ],
+      "togri": 1,
+      "izoh": "2/3 > 1/2"
+     },
+     {
+      "savol": "3/4 va 5/6 kasrlarini taqqoslang. Qaysi kasr katta?",
+      "variantlar": [
+       "3/4",
+       "5/6",
+       "Kasrlar teng",
+       "Kasrlar taqqoslanmaydi"
+      ],
+      "togri": 1,
+      "izoh": "5/6 > 3/4"
+     },
+     {
+      "savol": "2/5 va 3/7 kasrlarini taqqoslang. Qaysi kasr katta?",
+      "variantlar": [
+       "2/5",
+       "3/7",
+       "Kasrlar teng",
+       "Kasrlar taqqoslanmaydi"
+      ],
+      "togri": 0,
+      "izoh": "2/5 > 3/7"
+     },
+     {
+      "savol": "1/3 va 2/5 kasrlarini taqqoslang. Qaysi kasr katta?",
+      "variantlar": [
+       "1/3",
+       "2/5",
+       "Kasrlar teng",
+       "Kasrlar taqqoslanmaydi"
+      ],
+      "togri": 1,
+      "izoh": "2/5 > 1/3"
+     },
+     {
+      "savol": "3/5 va 4/7 kasrlarini taqqoslang. Qaysi kasr katta?",
+      "variantlar": [
+       "3/5",
+       "4/7",
+       "Kasrlar teng",
+       "Kasrlar taqqoslanmaydi"
+      ],
+      "togri": 0,
+      "izoh": "3/5 > 4/7"
+     },
+     {
+      "savol": "2/3 va 5/8 kasrlarini taqqoslang. Qaysi kasr katta?",
+      "variantlar": [
+       "2/3",
+       "5/8",
+       "Kasrlar teng",
+       "Kasrlar taqqoslanmaydi"
+      ],
+      "togri": 1,
+      "izoh": "5/8 > 2/3"
+     }
+    ]
    }
   }
  }
