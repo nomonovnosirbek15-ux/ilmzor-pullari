@@ -205,7 +205,7 @@ function normalizePlan(p, q) {
     maqsadlar: { talimiy: str(m.talimiy || m["ta'limiy"]), tarbiyaviy: str(m.tarbiyaviy), rivojlantiruvchi: str(m.rivojlantiruvchi) },
     kutilayotgan_natija: str(p.kutilayotgan_natija),
     metodlar: arr(p.metodlar), jihozlar: arr(p.jihozlar), bosqichlar: steps,
-    mustahkamlash: arr(p.mustahkamlash), uyga_vazifa: str(p.uyga_vazifa), baholash: str(p.baholash),
+    mustahkamlash: arr(p.mustahkamlash).map(t => t.replace(/^\s*\d+\s*[).:-]\s*/, "")), uyga_vazifa: str(p.uyga_vazifa), baholash: str(p.baholash),
   };
 }
 
