@@ -461,6 +461,15 @@ export default {
         return json({ ok: true, version: VERSION, bot: !!env.BOT_TOKEN, db, ai: !!env.AI, gemini: !!env.GEMINI_API_KEY });
       }
       if (path === "/setup") return setup(env, origin);
+      if (path === "/selftest" && env.SELFTEST_KEY && request.headers.get("x-selftest") === env.SELFTEST_KEY) {
+        const t0 = Date.now();
+        const q = { subject: "Matematika", grade: "5", topic: "Kasrlarni taqqoslash", lesson_type: "Yangi mavzu", minutes: 45, options: ["Guruhda ishlash"], note: "" };
+        try {
+          const out = await generatePlan(env, q);
+          const bytes = planToDocx({ ...q, id: 0 }, out.plan, "old");
+          return json({ ok: true, ms: Date.now() - t0, model: out.model, docx: bytes.length, plan: out.plan });
+        } catch (e) { return json({ ok: false, ms: Date.now() - t0, error: String(e.message || e) }); }
+      }
       if (path === "/app" || path === "/app/") {
         return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       }

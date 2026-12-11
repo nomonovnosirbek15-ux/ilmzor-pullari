@@ -102,6 +102,19 @@ if health and health.get("bot"):
     log("setup", status["setup"])
 else:
     log("setup", "BOT_TOKEN hali qo'shilmagan")
+# AI sinovi (vaqtinchalik kalit bilan)
+import secrets as _sec
+key = _sec.token_hex(16)
+code, j = cf(f"/workers/scripts/{NAME}/secrets", "PUT", {"name": "SELFTEST_KEY", "text": key, "type": "secret_text"})
+if j.get("success"):
+    time.sleep(5)
+    r = urllib.request.Request(base + "/selftest", headers={"x-selftest": key, "User-Agent": "Mozilla/5.0 (darszor-deploy)"})
+    try:
+        with urllib.request.urlopen(r, timeout=120) as res: st = json.loads(res.read())
+    except Exception as e: st = {"ok": False, "error": str(e)}
+    status["selftest"] = st
+    log("selftest", {"ok": st.get("ok"), "ms": st.get("ms"), "model": st.get("model"), "error": st.get("error")})
+    cf(f"/workers/scripts/{NAME}/secrets/SELFTEST_KEY", "DELETE")
 code, out = req(base + "/app", auth=False)
 log("app", f"{code} {len(out)} bayt")
 save_and_exit(0)
