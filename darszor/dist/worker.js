@@ -372,9 +372,37 @@ export function zipStore(files) { // files: [{name, data: Uint8Array}]
   return out;
 }
 const xe = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-function run(text, o = {}) {
+function textRun(text, o) {
   const pr = `<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>${o.b ? "<w:b/>" : ""}${o.color ? `<w:color w:val="${o.color}"/>` : ""}<w:sz w:val="${o.sz || 28}"/><w:szCs w:val="${o.sz || 28}"/></w:rPr>`;
   return `<w:r>${pr}<w:t xml:space="preserve">${xe(text)}</w:t></w:r>`;
+}
+// Kasrlar Word formulasi (OMML) bo'lib chiqadi: 3/5 -> surat ustida, maxraj pastda; 2 1/3 -> aralash son
+function mathRun(t, o) {
+  const pr = `<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>${o.b ? "<w:b/>" : ""}${o.color ? `<w:color w:val="${o.color}"/>` : ""}<w:sz w:val="${o.sz || 28}"/><w:szCs w:val="${o.sz || 28}"/></w:rPr>`;
+  return `<m:r>${pr}<m:t>${xe(t)}</m:t></m:r>`;
+}
+function fracMath(whole, num, den, o) {
+  return `<m:oMath>${whole ? mathRun(whole, o) : ""}<m:f><m:fPr><m:ctrlPr>${'<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr>'}</m:ctrlPr></m:fPr><m:num>${mathRun(num, o)}</m:num><m:den>${mathRun(den, o)}</m:den></m:f></m:oMath>`;
+}
+const FRAC_RE = /(\d+)\s+(\d+)\s*\/\s*(\d+)(?![\d\/])|(\d+)\s*\/\s*(\d+)(?![\d\/])/g;
+function run(text, o = {}) {
+  const s = String(text == null ? "" : text);
+  let out = "", last = 0, m;
+  FRAC_RE.lastIndex = 0;
+  while ((m = FRAC_RE.exec(s))) {
+    // sanalar (11/12/2026) va oldidan / kelgan holatlar kasr emas
+    if (m.index > 0 && /[\/\d]/.test(s[m.index - 1])) continue;
+    if (m[1] !== undefined && Number(m[2]) >= Number(m[3])) { // "2 5/3" aralash son emas: faqat kasrni olamiz
+      const pos = m.index + m[0].indexOf(m[2]);
+      if (pos > last) out += textRun(s.slice(last, pos), o);
+      out += fracMath("", m[2], m[3], o); last = m.index + m[0].length; continue;
+    }
+    if (m.index > last) out += textRun(s.slice(last, m.index), o);
+    out += m[1] !== undefined ? fracMath(m[1], m[2], m[3], o) : fracMath("", m[4], m[5], o);
+    last = m.index + m[0].length;
+  }
+  if (last < s.length || !out) out += textRun(s.slice(last), o);
+  return out;
 }
 function para(runs, o = {}) {
   const ppr = `<w:pPr><w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 80}" w:line="276" w:lineRule="auto"/>${o.center ? '<w:jc w:val="center"/>' : o.both ? '<w:jc w:val="both"/>' : ""}${o.ind ? `<w:ind w:left="${o.ind}" w:hanging="280"/>` : ""}</w:pPr>`;
@@ -415,7 +443,7 @@ export function planToDocx(rec, plan, alphabet) {
   if (P.uyga_vazifa) { h("Uyga vazifa"); p(P.uyga_vazifa); }
   if (P.baholash) { h("Baholash"); p(P.baholash); }
   b.push(para(run(L("Darszor yordamida tayyorlandi · @darszorbot"), { sz: 18, color: "64748B" }), { before: 240, center: true }));
-  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${b.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>${b.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
   const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
   return zipStore([
@@ -460,7 +488,7 @@ export function testToDocx(rec, alphabet) {
   return wrapDocx(b.join(""));
 }
 function wrapDocx(body) {
-  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
   const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
   return zipStore([{ name: "[Content_Types].xml", data: enc.encode(ct) }, { name: "_rels/.rels", data: enc.encode(rels) }, { name: "word/document.xml", data: enc.encode(doc) }]);
