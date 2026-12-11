@@ -97,7 +97,9 @@ if health and health.get("bot"):
     try:
         s = json.loads(out); r = s.get("res", {})
         status["setup"] = {"webhook": r.get("webhook", {}).get("ok"), "menu": r.get("menu", {}).get("ok"),
-                           "bot": (r.get("me", {}).get("result") or {}).get("username")}
+                           "bot": (r.get("me", {}).get("result") or {}).get("username"),
+                           "tavsif": r.get("description", {}).get("ok"), "qisqa_tavsif": r.get("short", {}).get("ok"),
+                           "kanal_admin": (r.get("channel") or {}).get("admin"), "kanal": (r.get("channel") or {}).get("detail")}
     except Exception: status["setup"] = {"xato": out[:200].decode(errors="replace")}
     log("setup", status["setup"])
 else:

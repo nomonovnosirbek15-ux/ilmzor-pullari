@@ -96,7 +96,7 @@ var ICON = {
 
 function api(path, body){
   return fetch('/api/'+path, { method:'POST', headers:{ 'content-type':'application/json', 'x-init-data': INIT }, body: JSON.stringify(body||{}) })
-    .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'Xatolik'); return j; }); });
+    .then(function(r){ return r.json().then(function(j){ if(!r.ok){ if(j.need_sub){ S.view='sub'; setTimeout(render,0); } throw new Error(j.error||'Xatolik'); } return j; }); });
 }
 function toast(t){ var d=document.createElement('div'); d.className='toast'; d.textContent=T(t); document.body.appendChild(d); setTimeout(function(){d.remove();},2600); }
 function haptic(){ try{ tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); }catch(e){} }
@@ -124,12 +124,28 @@ function render(){
     app.innerHTML='<div class="card center" style="margin-top:40px"><h1>'+E('Darszor')+'</h1><p class="p">'+E("Ilovani Telegram'dagi @darszorbot orqali oching.")+'</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="https://t.me/darszorbot">'+E("Botga o'tish")+'</a></div>';
     setBar(); return;
   }
+  if (v==='sub') return renderSub(app);
   if (v==='profile') return renderProfile(app);
   if (v==='home') return renderHome(app);
   if (v==='form') return renderForm(app);
   if (v==='wait') return renderWait(app);
   if (v==='result') return renderResult(app);
   if (v==='list') return renderList(app);
+}
+
+// ---------- majburiy obuna
+function renderSub(app){
+  var h='<div class="card center" style="margin-top:24px;gap:14px;padding:22px"><svg width="72" height="72" viewBox="0 0 64 64" style="margin:0 auto"><path d="M12 8 H31 A24 24 0 0 1 31 56 H12 Z" fill="#2F5BEA"/><path d="M20 32 L28 40 L43 23" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  h+='<h1>'+E("Kanalimizga obuna bo'ling")+'</h1><p class="p">'+E("Darszor'dan foydalanish uchun @darszor_uz kanaliga obuna bo'ling. Kanalda yangi imkoniyatlar, tayyor materiallar va ustozlar uchun foydali maslahatlar.")+'</p>';
+  if (S.err) h+='<div class="err">'+E(S.err)+'</div>';
+  h+='</div>';
+  app.innerHTML=h;
+  setBar([{ t:"Obuna bo'ldim", sec:true, fn:checkSubNow }, { t:"Obuna bo'lish", fn:function(){ var u=S.channel||'https://t.me/darszor_uz'; if(tg&&tg.openTelegramLink) tg.openTelegramLink(u); else location.href=u; } }]);
+}
+function checkSubNow(){
+  setBar([{t:'Tekshirilmoqda...', fn:function(){}, disabled:true}]);
+  api('me').then(function(me){ if(me.subscribed===false){ S.view='sub'; S.err="Hali obuna bo'lmagansiz. Kanalga obuna bo'lib, qayta tekshiring."; render(); } else { toast('Rahmat! ✅'); go(me.user.ready?'home':'profile'); } })
+    .catch(function(e){ S.err=e.message; render(); });
 }
 
 // ---------- profil (birinchi kirish)
@@ -304,6 +320,8 @@ function start(){
     var me=r[0]; S.me=me.user; S.used=me.used; S.limit=me.limit; S.total=me.total; S.plans=r[1].plans||[];
     S.prof={ name:me.user.name||[me.user.first_name].join(''), subject:me.user.subject, grades:(me.user.grades||[]).slice(), school:me.user.school, alphabet:me.user.alphabet };
     S.form.subject=me.user.subject; S.docAlpha=me.user.alphabet||'old';
+    S.channel=me.channel;
+    if (me.subscribed===false) return go('sub');
     go(me.user.ready ? 'home' : 'profile');
   }).catch(function(e){
     document.getElementById('app').innerHTML='<div class="err" style="margin-top:30px">'+E(e.message||'Xatolik')+'</div><button class="btn" onclick="location.reload()">'+E('Qayta urinish')+'</button>';

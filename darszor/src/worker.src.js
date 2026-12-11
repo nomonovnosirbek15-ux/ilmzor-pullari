@@ -9,6 +9,8 @@ const FREE_PER_DAY = 5;            // bepul: kuniga nechta ishlanma
 const AI_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]; // birinchisi asosiy, ikkinchisi zaxira
 const ADMINS = [];                 // admin Telegram ID lari (keyin qo'shiladi)
 let schemaReady = false;
+const CHANNEL = "@darszor_uz";          // majburiy obuna kanali
+const CHANNEL_URL = "https://t.me/darszor_uz";
 
 // ---------------------------------------------------------------- yordamchi
 const json = (data, status = 200) =>
@@ -60,6 +62,24 @@ async function tg(env, method, body) {
   return r.json();
 }
 async function webhookSecret(env) { return (await sha256hex("darszor:" + env.BOT_TOKEN)).slice(0, 48); }
+
+// Kanalga obunani tekshirish. Bot kanalda admin bo'lmasa — bloklamaymiz (ok:false).
+async function checkSub(env, uid) {
+  try {
+    const r = await tg(env, "getChatMember", { chat_id: CHANNEL, user_id: uid });
+    if (!r.ok) { console.log("obuna tekshiruvi:", r.description); return { ok: false, sub: true }; }
+    const st = r.result.status;
+    const sub = st === "creator" || st === "administrator" || st === "member" || (st === "restricted" && r.result.is_member);
+    return { ok: true, sub };
+  } catch (e) { return { ok: false, sub: true }; }
+}
+function subKeyboard() {
+  return { inline_keyboard: [
+    [{ text: toNewAlphabet("📢 Kanalga obuna bo'lish"), url: CHANNEL_URL }],
+    [{ text: toNewAlphabet("✅ Obuna bo'ldim — tekshirish"), callback_data: "chk" }],
+  ] };
+}
+const SUB_TEXT = "Darszor'dan foydalanish uchun avval rasmiy kanalimizga obuna bo'ling 👇\n\nKanalda: yangi imkoniyatlar, tayyor materiallar va ustozlar uchun foydali maslahatlar.";
 
 // Mini App initData imzosini tekshirish
 async function verifyInitData(env, initData) {
@@ -359,7 +379,8 @@ async function api(env, request, path, origin) {
   if (path === "me") {
     const used = await usedToday(env, uid);
     const total = (await env.DB.prepare("SELECT COUNT(*) n FROM plans WHERE user_id = ?").bind(uid).first()).n;
-    return json({ user: publicUser(row), used, limit: FREE_PER_DAY, total });
+    const sub = await checkSub(env, uid);
+    return json({ user: publicUser(row), used, limit: FREE_PER_DAY, total, subscribed: sub.sub, channel: CHANNEL_URL });
   }
   if (path === "profile") {
     const grades = Array.isArray(body.grades) ? body.grades.map(String).slice(0, 20) : [];
@@ -368,6 +389,10 @@ async function api(env, request, path, origin) {
         String(body.school || "").slice(0, 120), body.alphabet === "new" ? "new" : "old", uid).run();
     const fresh = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(uid).first();
     return json({ user: publicUser(fresh) });
+  }
+  if (path === "generate" || path === "send" || path === "dl-link") {
+    const sub = await checkSub(env, uid);
+    if (!sub.sub) return json({ error: "Avval kanalimizga obuna bo'ling.", need_sub: true }, 403);
   }
   if (path === "generate") {
     const used = await usedToday(env, uid);
@@ -448,15 +473,26 @@ async function download(env, url, id) {
 }
 
 // ---------------------------------------------------------------- bot
+const WELCOME = `Assalomu alaykum, ustoz! 👋\n\nDarszor — maktab o'qituvchilari uchun yordamchi.\n\n📝 Dars ishlanma — mavzuni tanlang, 1 daqiqada tayyor\n📄 Word fayl — chop etishga tayyor\n📅 Kalendar reja va testlar — tez orada\n\nBoshlash uchun pastdagi tugmani bosing.`;
 async function onUpdate(env, upd, origin) {
+  const appKb = { inline_keyboard: [[{ text: toNewAlphabet("📱 Darszor'ni ochish"), web_app: { url: origin + "/app" } }]] };
+  const cq = upd.callback_query;
+  if (cq && cq.data === "chk") {
+    const sub = await checkSub(env, cq.from.id);
+    if (!sub.sub) { await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, show_alert: true, text: toNewAlphabet("Hali obuna bo'lmagansiz. Avval kanalga obuna bo'ling.") }); return; }
+    await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: toNewAlphabet("Rahmat! ✅") });
+    if (cq.message) await tg(env, "editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: toNewAlphabet(WELCOME), reply_markup: appKb });
+    return;
+  }
   const m = upd.message;
   if (!m || !m.from) return;
   await upsertUser(env, m.from);
   const text = (m.text || "").trim();
-  const appBtn = { reply_markup: { inline_keyboard: [[{ text: toNewAlphabet("📱 Darszor'ni ochish"), web_app: { url: origin + "/app" } }]] } };
+  const appBtn = { reply_markup: appKb };
+  const sub = await checkSub(env, m.from.id);
+  if (!sub.sub) { await tg(env, "sendMessage", { chat_id: m.chat.id, text: toNewAlphabet(SUB_TEXT), reply_markup: subKeyboard() }); return; }
   if (text.startsWith("/start")) {
-    await tg(env, "sendMessage", { chat_id: m.chat.id, ...appBtn, text: toNewAlphabet(
-      `Assalomu alaykum, ustoz! 👋\n\nDarszor — maktab o'qituvchilari uchun yordamchi.\n\n📝 Dars ishlanma — mavzuni tanlang, 1 daqiqada tayyor\n📄 Word fayl — chop etishga tayyor\n📅 Kalendar reja va testlar — tez orada\n\nBoshlash uchun pastdagi tugmani bosing.`) });
+    await tg(env, "sendMessage", { chat_id: m.chat.id, ...appBtn, text: toNewAlphabet(WELCOME) });
     return;
   }
   if (text === "/help") {
@@ -469,12 +505,27 @@ async function onUpdate(env, upd, origin) {
 async function setup(env, origin) {
   if (!env.BOT_TOKEN) return json({ ok: false, error: "BOT_TOKEN qo'shilmagan" }, 400);
   const res = {};
-  res.webhook = await tg(env, "setWebhook", { url: origin + "/tg", secret_token: await webhookSecret(env), allowed_updates: ["message"], drop_pending_updates: false });
+  res.webhook = await tg(env, "setWebhook", { url: origin + "/tg", secret_token: await webhookSecret(env), allowed_updates: ["message", "callback_query"], drop_pending_updates: false });
+  res.description = await tg(env, "setMyDescription", { description: toNewAlphabet(BOT_DESCRIPTION) });
+  res.short = await tg(env, "setMyShortDescription", { short_description: toNewAlphabet(BOT_SHORT) });
   res.menu = await tg(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "Darszor", web_app: { url: origin + "/app" } } });
   res.commands = await tg(env, "setMyCommands", { commands: [{ command: "start", description: toNewAlphabet("Ilovani ochish") }, { command: "help", description: toNewAlphabet("Yordam") }] });
   res.me = await tg(env, "getMe", {});
+  const adm = res.me.ok ? await tg(env, "getChatMember", { chat_id: CHANNEL, user_id: res.me.result.id }) : null;
+  res.channel = { admin: !!(adm && adm.ok && (adm.result.status === "administrator" || adm.result.status === "creator")), detail: adm && (adm.ok ? adm.result.status : adm.description) };
   return json({ ok: true, origin, res });
 }
+
+const BOT_DESCRIPTION = `Assalomu alaykum, ustoz! 👋
+
+Darszor — maktab o'qituvchilari uchun yordamchi.
+
+📝 Dars ishlanma — mavzuni tanlang, 1 daqiqada tayyor
+📄 Word fayl — chop etishga tayyor
+📅 Kalendar reja va testlar — tez orada
+
+Qog'oz ishlarni bizga qoldiring, siz dars bering.`;
+const BOT_SHORT = "Maktab o'qituvchilari uchun: dars ishlanma, reja va testlar — bir necha daqiqada. Kanal: @darszor_uz";
 
 const LANDING = `<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Darszor</title><style>body{margin:0;font-family:system-ui,sans-serif;background:#E8EEFF;color:#0F172A;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center}a{display:inline-block;margin-top:20px;background:#2F5BEA;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700}</style></head><body><div><svg width="72" height="72" viewBox="0 0 64 64"><path d="M12 8 H31 A24 24 0 0 1 31 56 H12 Z" fill="#2F5BEA"/><path d="M20 32 L28 40 L43 23" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Darszor</h1><p>Ustozlar uçun tayyor darslar. Sayt tez orada.</p><a href="https://t.me/darszorbot">Telegram'da oçiş</a></div></body></html>`;
 
