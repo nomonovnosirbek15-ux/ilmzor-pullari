@@ -110,10 +110,10 @@ if j.get("success"):
     time.sleep(5)
     r = urllib.request.Request(base + "/selftest", headers={"x-selftest": key, "User-Agent": "Mozilla/5.0 (darszor-deploy)"})
     try:
-        with urllib.request.urlopen(r, timeout=120) as res: st = json.loads(res.read())
+        with urllib.request.urlopen(r, timeout=240) as res: st = json.loads(res.read())
     except Exception as e: st = {"ok": False, "error": str(e)}
     status["selftest"] = st
-    log("selftest", {"ok": st.get("ok"), "ms": st.get("ms"), "model": st.get("model"), "error": st.get("error")})
+    log("selftest", {"ok": st.get("ok"), "ms": st.get("ms"), "modellar": {k: {"ms": v.get("ms"), "sifat": v.get("quality"), "xato": v.get("error")} for k, v in (st.get("models") or {}).items()}, "error": st.get("error")})
     cf(f"/workers/scripts/{NAME}/secrets/SELFTEST_KEY", "DELETE")
 code, out = req(base + "/app", auth=False)
 log("app", f"{code} {len(out)} bayt")

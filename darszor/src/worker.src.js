@@ -6,7 +6,7 @@
 const APP_HTML = __APP_HTML__;
 const VERSION = "1.0.0";
 const FREE_PER_DAY = 5;            // bepul: kuniga nechta ishlanma
-const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const AI_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]; // birinchisi asosiy, ikkinchisi zaxira
 const ADMINS = [];                 // admin Telegram ID lari (keyin qo'shiladi)
 let schemaReady = false;
 
@@ -161,7 +161,10 @@ QOIDALAR:
 - Faqat o'zbek tilida, amaldagi lotin alifbosida (o', g', sh, ch) yoz. Ingliz yoki rus so'zlarini aralashtirma.
 - Mazmun shu sinf yoshiga va O'zbekiston maktab dasturiga mos bo'lsin. Aniq, amaliy, darsda ishlatsa bo'ladigan bo'lsin.
 - Bosqichlar vaqtlari yig'indisi aniq ${q.minutes} daqiqa bo'lsin.
-- "mustahkamlash" ichida 5-6 ta aniq savol yoki topshiriq yoz (masala bo'lsa, sonlari bilan).
+- 5-7 ta bosqich bo'lsin. HAR BIR bosqichda "oqituvchi" va "oquvchi" maydonlari to'liq gaplar bilan to'ldirilsin (2-3 gap: aynan nima qilinadi, qanday misol yoki savol beriladi). Bo'sh qoldirma.
+- "jihozlar" faqat darsda haqiqatan kerak bo'ladigan narsalar (doska, darslik, tarqatma, kartochkalar, proyektor va h.k.).
+- "mustahkamlash" ichida 5-6 ta aniq savol yoki topshiriq yoz (masala bo'lsa, sonlari bilan), oson -> qiyin tartibida.
+- "uyga_vazifa" aniq bo'lsin (nechta va qanday topshiriq).
 - Javobni FAQAT quyidagi JSON ko'rinishida qaytar, boshqa hech narsa yozma:
 {
  "mavzu": "...",
@@ -206,10 +209,37 @@ function normalizePlan(p, q) {
   };
 }
 
-async function generatePlan(env, q) {
+function aiText(r) {
+  if (r == null) return "";
+  if (typeof r === "string") return r;
+  if (typeof r.response === "string") return r.response;
+  if (r.response && typeof r.response === "object") return r.response;
+  if (typeof r.output_text === "string") return r.output_text;
+  if (r.choices && r.choices[0] && r.choices[0].message) return r.choices[0].message.content || "";
+  if (Array.isArray(r.output)) {
+    const parts = [];
+    for (const o of r.output) if (o && o.type === "message" && Array.isArray(o.content)) for (const c of o.content) if (c && typeof c.text === "string") parts.push(c.text);
+    return parts.join("");
+  }
+  return "";
+}
+async function runModel(env, model, prompt) {
+  const sys = "Sen faqat to'g'ri JSON qaytaradigan o'zbek tilidagi tajribali metodistsan.";
+  if (model.includes("gpt-oss")) {
+    return aiText(await env.AI.run(model, { instructions: sys, input: prompt, reasoning: { effort: "low" } }));
+  }
+  return aiText(await env.AI.run(model, { messages: [{ role: "system", content: sys }, { role: "user", content: prompt }], max_tokens: 3500, temperature: 0.4 }));
+}
+function planQuality(p) {
+  const st = p.bosqichlar || [];
+  const filled = st.filter(s => s.oqituvchi && s.oquvchi).length;
+  return st.length >= 3 && filled >= Math.ceil(st.length * 0.7) && (p.mustahkamlash || []).length >= 3;
+}
+
+async function generatePlan(env, q, onlyModel) {
   const prompt = buildPrompt(q);
   let raw, model;
-  if (env.GEMINI_API_KEY) {
+  if (!onlyModel && env.GEMINI_API_KEY) {
     model = "gemini";
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + env.GEMINI_API_KEY, {
       method: "POST", headers: { "content-type": "application/json" },
@@ -218,21 +248,22 @@ async function generatePlan(env, q) {
     });
     const j = await r.json();
     raw = j?.candidates?.[0]?.content?.parts?.map(x => x.text).join("") || "";
-  } else {
-    model = AI_MODEL;
-    const r = await env.AI.run(AI_MODEL, {
-      messages: [
-        { role: "system", content: "Sen faqat to'g'ri JSON qaytaradigan o'zbek tilidagi metodist yordamchisan." },
-        { role: "user", content: prompt },
-      ],
-      max_tokens: 3500, temperature: 0.4,
-    });
-    raw = r?.response ?? r;
+    let parsed;
+    try { parsed = extractJson(raw); } catch (e) { throw new Error("AI javobini o'qib bo'lmadi. Qayta urinib ko'ring."); }
+    return { plan: normalizePlan(parsed, q), model };
   }
-  let parsed;
-  try { parsed = extractJson(raw); }
-  catch (e) { throw new Error("AI javobini o'qib bo'lmadi. Qayta urinib ko'ring."); }
-  return { plan: normalizePlan(parsed, q), model };
+  // Workers AI: modellarni navbat bilan sinab ko'ramiz, sifatsiz javob bo'lsa keyingisiga o'tamiz
+  let best = null, lastErr = null;
+  for (const m of (onlyModel ? [onlyModel] : AI_MODELS)) {
+    try {
+      raw = await runModel(env, m, prompt);
+      const plan = normalizePlan(extractJson(raw), q);
+      if (planQuality(plan)) return { plan, model: m };
+      if (!best) best = { plan, model: m };
+    } catch (e) { lastErr = e; console.log("AI", m, String(e.message || e)); }
+  }
+  if (best) return best;
+  throw new Error("AI javobini o'qib bo'lmadi. Qayta urinib ko'ring.");
 }
 
 // ---------------------------------------------------------------- Word (.docx)
@@ -465,9 +496,13 @@ export default {
         const t0 = Date.now();
         const q = { subject: "Matematika", grade: "5", topic: "Kasrlarni taqqoslash", lesson_type: "Yangi mavzu", minutes: 45, options: ["Guruhda ishlash"], note: "" };
         try {
-          const out = await generatePlan(env, q);
-          const bytes = planToDocx({ ...q, id: 0 }, out.plan, "old");
-          return json({ ok: true, ms: Date.now() - t0, model: out.model, docx: bytes.length, plan: out.plan });
+          const res = {};
+          for (const m of AI_MODELS) {
+            const t = Date.now();
+            try { const raw = await runModel(env, m, buildPrompt(q)); const plan = normalizePlan(extractJson(raw), q); res[m] = { ms: Date.now() - t, quality: planQuality(plan), plan }; }
+            catch (e) { res[m] = { ms: Date.now() - t, error: String(e.message || e) }; }
+          }
+          return json({ ok: true, ms: Date.now() - t0, models: res });
         } catch (e) { return json({ ok: false, ms: Date.now() - t0, error: String(e.message || e) }); }
       }
       if (path === "/app" || path === "/app/") {
