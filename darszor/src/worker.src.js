@@ -5,7 +5,8 @@
 
 const APP_HTML = __APP_HTML__;
 const VERSION = "1.0.0";
-const FREE_PER_DAY = 5;            // bepul: kuniga nechta ishlanma
+const FREE_PER_DAY = 5;            // bepul: kuniga nechta dars rejasi
+const FREE_TESTS_PER_DAY = 5;      // bepul: kuniga nechta test
 const AI_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]; // birinchisi asosiy, ikkinchisi zaxira
 const ADMINS = [];                 // admin Telegram ID lari (keyin qo'shiladi)
 let schemaReady = false;
@@ -141,6 +142,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, grade TEXT, subject TEXT, topic TEXT, lesson_type TEXT, minutes INTEGER, content TEXT, model TEXT, created_at TEXT, day TEXT)`,
   `CREATE INDEX IF NOT EXISTS plans_user ON plans(user_id, id)`,
   `CREATE INDEX IF NOT EXISTS plans_day ON plans(user_id, day)`,
+  `CREATE TABLE IF NOT EXISTS tests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, grade TEXT, subject TEXT, topic TEXT, difficulty TEXT, count INTEGER, variants INTEGER, content TEXT, model TEXT, created_at TEXT, day TEXT)`,
+  `CREATE INDEX IF NOT EXISTS tests_user ON tests(user_id, id)`,
 ];
 async function ensureSchema(env) {
   for (const s of SCHEMA) await env.DB.prepare(s).run();
@@ -243,12 +246,12 @@ function aiText(r) {
   }
   return "";
 }
-async function runModel(env, model, prompt) {
+async function runModel(env, model, prompt, maxTokens) {
   const sys = "Sen faqat to'g'ri JSON qaytaradigan o'zbek tilidagi tajribali metodistsan.";
   if (model.includes("gpt-oss")) {
     return aiText(await env.AI.run(model, { instructions: sys, input: prompt, reasoning: { effort: "low" } }));
   }
-  return aiText(await env.AI.run(model, { messages: [{ role: "system", content: sys }, { role: "user", content: prompt }], max_tokens: 3500, temperature: 0.4 }));
+  return aiText(await env.AI.run(model, { messages: [{ role: "system", content: sys }, { role: "user", content: prompt }], max_tokens: maxTokens || 3500, temperature: 0.4 }));
 }
 function planQuality(p) {
   const st = p.bosqichlar || [];
@@ -284,6 +287,69 @@ async function generatePlan(env, q, onlyModel) {
   }
   if (best) return best;
   throw new Error("AI javobini o'qib bo'lmadi. Qayta urinib ko'ring.");
+}
+
+// ---------------------------------------------------------------- AI: test
+function buildTestPrompt(q) {
+  return `Sen O'zbekiston umumta'lim maktabi uchun tajribali test tuzuvchisan. Quyidagi mavzu bo'yicha ${q.count} ta test savoli tuz.
+
+Fan: ${q.subject}
+Sinf: ${q.grade}
+Mavzu: ${q.topic}
+Qiyinlik: ${q.difficulty}
+O'qituvchining izohi: ${q.note || "yo'q"}
+
+QOIDALAR:
+- Faqat o'zbek tilida, amaldagi lotin alifbosida (o', g', sh, ch) yoz.
+- Har bir savolda aniq 4 ta javob varianti, faqat BITTASI to'g'ri. Variantlar bir-biridan aniq farq qilsin, "barchasi to'g'ri" kabi variantlar bo'lmasin.
+- Savollar shu sinf dasturiga mos, aniq va bir ma'noli bo'lsin. Masala bo'lsa, sonlar bilan, javobini o'zing tekshirib chiq.
+- "Aralash" qiyinlikda: taxminan 40% oson, 40% o'rta, 20% qiyin; osondan qiyinga tartiblangan.
+- O'lchov birliklari: santimetr "cm" (hech qachon "sm"), yuza cm², m² ko'rinishida.
+- To'g'ri javoblar A, B, C, D orasida taxminan teng taqsimlansin.
+- Javobni FAQAT quyidagi JSON ko'rinishida qaytar:
+{"savollar": [{"savol": "...", "variantlar": ["...", "...", "...", "..."], "togri": "A", "izoh": "qisqa yechim yoki tushuntirish"}]}`;
+}
+const LETTERS = ["A", "B", "C", "D"];
+function normalizeTest(p, q) {
+  const list = Array.isArray(p.savollar) ? p.savollar : Array.isArray(p) ? p : [];
+  const out = [];
+  for (const it of list) {
+    const savol = String(it.savol || it.question || "").trim().replace(/^\s*\d+\s*[).:-]\s*/, "");
+    let vars = (Array.isArray(it.variantlar) ? it.variantlar : []).map(v => String(v).trim().replace(/^[A-Da-d]\s*[).:-]\s*/, ""));
+    let t = String(it.togri || "").trim().toUpperCase().replace(/[^A-D]/g, "").slice(0, 1);
+    if (!savol || vars.length !== 4 || !t || new Set(vars.map(v => v.toLowerCase())).size !== 4) continue;
+    out.push({ savol, variantlar: vars, togri: LETTERS.indexOf(t), izoh: String(it.izoh || "").trim() });
+  }
+  return out.slice(0, q.count);
+}
+async function generateTest(env, q) {
+  const prompt = buildTestPrompt(q);
+  let best = null;
+  for (const m of AI_MODELS) {
+    try {
+      const raw = await runModel(env, m, prompt, 6000);
+      const qs = normalizeTest(extractJson(raw), q);
+      if (qs.length >= Math.ceil(q.count * 0.8)) return { questions: qs, model: m };
+      if (!best || qs.length > best.questions.length) best = { questions: qs, model: m };
+    } catch (e) { console.log("AI test", m, String(e.message || e)); }
+  }
+  if (best && best.questions.length >= 3) return best;
+  throw new Error("Test tuzib bo'lmadi. Qayta urinib ko'ring.");
+}
+// Variantlar: savollar va javoblar tartibini aralashtirish (har doim bir xil natija — seed bilan)
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function shuffle(arr, r) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+export function makeVariants(questions, n, seed) {
+  const vs = [];
+  for (let v = 0; v < n; v++) {
+    if (v === 0) { vs.push(questions.map(x => ({ ...x }))); continue; }
+    const r = rng(seed * 31 + v * 7919);
+    vs.push(shuffle(questions, r).map(x => {
+      const order = shuffle([0, 1, 2, 3], r);
+      return { ...x, variantlar: order.map(i => x.variantlar[i]), togri: order.indexOf(x.togri) };
+    }));
+  }
+  return vs;
 }
 
 // ---------------------------------------------------------------- Word (.docx)
@@ -358,6 +424,51 @@ export function planToDocx(rec, plan, alphabet) {
     { name: "word/document.xml", data: enc.encode(doc) },
   ]);
 }
+export function testToDocx(rec, alphabet) {
+  const L = alphabet === "new" ? toNewAlphabet : (s => s);
+  const qs = alphabet === "new" ? mapDeep(rec.content, toNewAlphabet) : rec.content;
+  const vs = makeVariants(qs, rec.variants || 1, rec.id || 1);
+  const b = [];
+  const pageBreak = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  vs.forEach((v, vi) => {
+    if (vi) b.push(pageBreak);
+    b.push(para(run(`${rec.subject} · ${rec.grade}-${L("sinf")}`, { sz: 22, color: "475569" }), { center: true, after: 40 }));
+    b.push(para(run(L(rec.topic), { b: true, sz: 30 }), { center: true, after: 60 }));
+    if (vs.length > 1) b.push(para(run(`${vi + 1}-${L("variant")}`, { b: true, color: "1E40C8" }), { center: true, after: 80 }));
+    b.push(para(run(L("Ism-familiya: ______________________   Sana: ___________   Ball: ______"), { sz: 24 }), { after: 200 }));
+    v.forEach((q, i) => {
+      b.push(para(run(`${i + 1}. ${q.savol}`, { b: true }), { before: 120, after: 40 }));
+      q.variantlar.forEach((o, k) => b.push(para(run(`${LETTERS[k]}) ${o}`), { ind: 640, after: 20 })));
+    });
+  });
+  // Javoblar kaliti
+  b.push(pageBreak);
+  b.push(para(run(L("JAVOBLAR KALITI"), { b: true, sz: 30 }), { center: true, after: 160 }));
+  const W0 = 900, Wv = Math.floor(8400 / vs.length);
+  const head = `<w:tr>${cell(para(run("№", { b: true }), { center: true }), W0, { fill: "E8EEFF" })}${vs.map((_, vi) => cell(para(run(`${vi + 1}-${L("variant")}`, { b: true, sz: 24 }), { center: true }), Wv, { fill: "E8EEFF" })).join("")}</w:tr>`;
+  const rows = qs.map((_, i) => `<w:tr>${cell(para(run(String(i + 1)), { center: true }), W0)}${vs.map(v => cell(para(run(LETTERS[v[i].togri], { b: true }), { center: true }), Wv)).join("")}</w:tr>`);
+  b.push(table([head, ...rows], [W0, ...vs.map(() => Wv)]));
+  // Ustoz nusxasi: 1-variant, to'g'ri javob qizil
+  b.push(pageBreak);
+  b.push(para(run(L("USTOZ NUSXASI (1-variant, to'g'ri javoblar qizil)"), { b: true, sz: 26 }), { center: true, after: 160 }));
+  vs[0].forEach((q, i) => {
+    b.push(para(run(`${i + 1}. ${q.savol}`, { b: true }), { before: 120, after: 40 }));
+    q.variantlar.forEach((o, k) => b.push(para(run(`${LETTERS[k]}) ${o}`, k === q.togri ? { color: "DC2626" } : {}), { ind: 640, after: 20 })));
+    if (q.izoh) b.push(para(run(`${L("Izoh")}: ${q.izoh}`, { sz: 22, color: "64748B" }), { ind: 640, after: 40 }));
+  });
+  b.push(para(run(L("Darszor yordamida tayyorlandi · @darszorbot"), { sz: 18, color: "64748B" }), { before: 240, center: true }));
+  return wrapDocx(b.join(""));
+}
+function wrapDocx(body) {
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+  return zipStore([{ name: "[Content_Types].xml", data: enc.encode(ct) }, { name: "_rels/.rels", data: enc.encode(rels) }, { name: "word/document.xml", data: enc.encode(doc) }]);
+}
+function testFileName(rec) {
+  const safe = s => String(s || "").replace(/['ʻ‘’`ʼ]/g, "").replace(/[^A-Za-z0-9ÖöĞğŞşÇç -]/g, "").trim().replace(/\s+/g, "-").slice(0, 40);
+  return `Darszor-test-${safe(rec.grade)}-sinf-${safe(rec.topic) || rec.id}.docx`;
+}
 function fileName(rec) {
   const safe = s => String(s || "").replace(/['ʻ‘’`ʼ]/g, "").replace(/[^A-Za-z0-9ÖöĞğŞşÇç -]/g, "").trim().replace(/\s+/g, "-").slice(0, 40);
   return `Darszor-ishlanma-${safe(rec.grade)}-sinf-${safe(rec.topic) || rec.id}.docx`;
@@ -380,7 +491,9 @@ async function api(env, request, path, origin) {
     const used = await usedToday(env, uid);
     const total = (await env.DB.prepare("SELECT COUNT(*) n FROM plans WHERE user_id = ?").bind(uid).first()).n;
     const sub = await checkSub(env, uid);
-    return json({ user: publicUser(row), used, limit: FREE_PER_DAY, total, subscribed: sub.sub, channel: CHANNEL_URL });
+    const usedT = (await env.DB.prepare("SELECT COUNT(*) n FROM tests WHERE user_id = ? AND day = ?").bind(uid, todayTashkent()).first()).n;
+    const totalT = (await env.DB.prepare("SELECT COUNT(*) n FROM tests WHERE user_id = ?").bind(uid).first()).n;
+    return json({ user: publicUser(row), used, limit: FREE_PER_DAY, total: total + totalT, usedTests: usedT, limitTests: FREE_TESTS_PER_DAY, subscribed: sub.sub, channel: CHANNEL_URL });
   }
   if (path === "profile") {
     const grades = Array.isArray(body.grades) ? body.grades.map(String).slice(0, 20) : [];
@@ -414,6 +527,58 @@ async function api(env, request, path, origin) {
     const r = await env.DB.prepare("INSERT INTO plans (user_id, grade, subject, topic, lesson_type, minutes, content, model, created_at, day) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .bind(uid, q.grade, q.subject, q.topic, q.lesson_type, q.minutes, JSON.stringify(out.plan), out.model, now, todayTashkent()).run();
     return json({ plan: await loadPlan(env, uid, r.meta.last_row_id) });
+  }
+  if (path === "gen-test") {
+    const usedT = (await env.DB.prepare("SELECT COUNT(*) n FROM tests WHERE user_id = ? AND day = ?").bind(uid, todayTashkent()).first()).n;
+    if (usedT >= FREE_TESTS_PER_DAY && !ADMINS.includes(uid)) return json({ error: `Bugungi bepul test limiti tugadi (${FREE_TESTS_PER_DAY} ta). Ertaga yana tuza olasiz.` }, 429);
+    const q = {
+      subject: String(body.subject || row.subject || "").slice(0, 60),
+      grade: String(body.grade || "").slice(0, 10),
+      topic: String(body.topic || "").trim().slice(0, 200),
+      difficulty: ["Oson", "O'rta", "Qiyin", "Aralash"].includes(body.difficulty) ? body.difficulty : "Aralash",
+      count: [10, 15, 20, 25, 30].includes(Number(body.count)) ? Number(body.count) : 15,
+      variants: [1, 2, 4].includes(Number(body.variants)) ? Number(body.variants) : 2,
+      note: String(body.note || "").slice(0, 300),
+    };
+    if (!q.subject || !q.grade || q.topic.length < 3) return json({ error: "Fan, sinf va mavzuni to'ldiring." }, 400);
+    let out;
+    try { out = await generateTest(env, q); }
+    catch (e) { return json({ error: e.message || "Xatolik. Qayta urinib ko'ring." }, 502); }
+    const r = await env.DB.prepare("INSERT INTO tests (user_id, grade, subject, topic, difficulty, count, variants, content, model, created_at, day) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(uid, q.grade, q.subject, q.topic, q.difficulty, out.questions.length, q.variants, JSON.stringify(out.questions), out.model, new Date().toISOString(), todayTashkent()).run();
+    return json({ test: await loadTest(env, uid, r.meta.last_row_id) });
+  }
+  if (path === "test") {
+    const t = await loadTest(env, uid, Number(body.id));
+    return t ? json({ test: t }) : json({ error: "Topilmadi" }, 404);
+  }
+  if (path === "delete-test") {
+    await env.DB.prepare("DELETE FROM tests WHERE id = ? AND user_id = ?").bind(Number(body.id), uid).run();
+    return json({ ok: true });
+  }
+  if (path === "send-test") {
+    const sub = await checkSub(env, uid);
+    if (!sub.sub) return json({ error: "Avval kanalimizga obuna bo'ling.", need_sub: true }, 403);
+    const rec = await loadTest(env, uid, Number(body.id));
+    if (!rec) return json({ error: "Topilmadi" }, 404);
+    const alphabet = body.alphabet === "new" || body.alphabet === "old" ? body.alphabet : (row.alphabet || "old");
+    const fd = new FormData();
+    fd.append("chat_id", String(uid));
+    fd.append("caption", toNewAlphabet(`✅ Test: ${rec.grade}-sinf · ${rec.subject}
+${rec.topic}
+${rec.count} ta savol · ${rec.variants} variant · javoblar kaliti bilan
+
+Darszor · @darszorbot`));
+    fd.append("document", new Blob([testToDocx(rec, alphabet)], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), testFileName(rec));
+    const j = await (await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, { method: "POST", body: fd })).json();
+    if (!j.ok) return json({ error: "Faylni yuborib bo'lmadi. Avval botga /start bosing." }, 502);
+    return json({ ok: true });
+  }
+  if (path === "items") {
+    const a = await env.DB.prepare("SELECT id, grade, subject, topic, created_at, 'plan' AS kind, NULL AS count FROM plans WHERE user_id = ? ORDER BY id DESC LIMIT 50").bind(uid).all();
+    const b = await env.DB.prepare("SELECT id, grade, subject, topic, created_at, 'test' AS kind, count FROM tests WHERE user_id = ? ORDER BY id DESC LIMIT 50").bind(uid).all();
+    const items = [...(a.results || []), ...(b.results || [])].sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+    return json({ items });
   }
   if (path === "plans") {
     const rs = await env.DB.prepare("SELECT id, grade, subject, topic, lesson_type, minutes, created_at FROM plans WHERE user_id = ? ORDER BY id DESC LIMIT 50").bind(uid).all();
@@ -452,6 +617,11 @@ async function api(env, request, path, origin) {
   return json({ error: "Noma'lum so'rov" }, 404);
 }
 
+async function loadTest(env, uid, id) {
+  const r = await env.DB.prepare("SELECT * FROM tests WHERE id = ? AND user_id = ?").bind(id, uid).first();
+  if (!r) return null;
+  return { ...r, content: JSON.parse(r.content) };
+}
 async function loadPlan(env, uid, id) {
   const r = await env.DB.prepare("SELECT * FROM plans WHERE id = ? AND user_id = ?").bind(id, uid).first();
   if (!r) return null;
@@ -473,7 +643,16 @@ async function download(env, url, id) {
 }
 
 // ---------------------------------------------------------------- bot
-const WELCOME = `Assalomu alaykum, ustoz! 👋\n\nDarszor — maktab o'qituvchilari uchun yordamchi.\n\n📝 Dars ishlanma — mavzuni tanlang, 1 daqiqada tayyor\n📄 Word fayl — chop etishga tayyor\n📅 Kalendar reja va testlar — tez orada\n\nBoshlash uchun pastdagi tugmani bosing.`;
+const WELCOME = `Assalomu alaykum, ustoz! 👋
+
+Darszor — darsga kerak bo'lgan hamma narsa bir necha daqiqada.
+
+✅ Test va nazorat ishlari — variantlar va javoblar kaliti bilan
+📝 Dars rejasi — darsga tez tayyorlanish uchun
+📊 Prezentatsiya — tez orada
+🎓 Attestatsiyaga tayyorlov — tez orada
+
+Boshlash uchun pastdagi tugmani bosing.`;
 async function onUpdate(env, upd, origin) {
   const appKb = { inline_keyboard: [[{ text: toNewAlphabet("📱 Darszor'ni ochish"), web_app: { url: origin + "/app" } }]] };
   const cq = upd.callback_query;
@@ -499,7 +678,7 @@ async function onUpdate(env, upd, origin) {
     await tg(env, "sendMessage", { chat_id: m.chat.id, ...appBtn, text: toNewAlphabet("Savol va takliflar uchun: @nosirbek_teacher\nIlovani ochish uchun pastdagi tugmani bosing.") });
     return;
   }
-  await tg(env, "sendMessage", { chat_id: m.chat.id, ...appBtn, text: toNewAlphabet("Ishlanma yaratish uchun ilovani oching 👇") });
+  await tg(env, "sendMessage", { chat_id: m.chat.id, ...appBtn, text: toNewAlphabet("Test yoki dars rejasi tayyorlash uchun ilovani oching 👇") });
 }
 
 async function setup(env, origin) {
@@ -518,16 +697,15 @@ async function setup(env, origin) {
 
 const BOT_DESCRIPTION = `Assalomu alaykum, ustoz! 👋
 
-Darszor — maktab o'qituvchilari uchun yordamchi.
+Darszor — darsga kerak bo'lgan hamma narsa bir necha daqiqada.
 
-📝 Dars ishlanma — mavzuni tanlang, 1 daqiqada tayyor
-📄 Word fayl — chop etishga tayyor
-📅 Kalendar reja va testlar — tez orada
+✅ Test va nazorat ishlari — variantlar, javoblar kaliti bilan
+📝 Dars rejasi — darsga tez tayyorlanish uchun
+📄 Hammasi Word formatda, chop etishga tayyor
+📊 Prezentatsiya va 🎓 attestatsiyaga tayyorlov — tez orada`;
+const BOT_SHORT = "Ustozlar uchun: test, nazorat ishi va dars rejasi — bir necha daqiqada. Kanal: @darszor_uz";
 
-Qog'oz ishlarni bizga qoldiring, siz dars bering.`;
-const BOT_SHORT = "Maktab o'qituvchilari uchun: dars ishlanma, reja va testlar — bir necha daqiqada. Kanal: @darszor_uz";
-
-const LANDING = `<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Darszor</title><style>body{margin:0;font-family:system-ui,sans-serif;background:#E8EEFF;color:#0F172A;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center}a{display:inline-block;margin-top:20px;background:#2F5BEA;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700}</style></head><body><div><svg width="72" height="72" viewBox="0 0 64 64"><path d="M12 8 H31 A24 24 0 0 1 31 56 H12 Z" fill="#2F5BEA"/><path d="M20 32 L28 40 L43 23" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Darszor</h1><p>Ustozlar uçun tayyor darslar. Sayt tez orada.</p><a href="https://t.me/darszorbot">Telegram'da oçiş</a></div></body></html>`;
+const LANDING = `<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Darszor</title><style>body{margin:0;font-family:system-ui,sans-serif;background:#E8EEFF;color:#0F172A;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center}a{display:inline-block;margin-top:20px;background:#2F5BEA;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700}</style></head><body><div><svg width="72" height="72" viewBox="0 0 64 64"><path d="M12 8 H31 A24 24 0 0 1 31 56 H12 Z" fill="#2F5BEA"/><path d="M20 32 L28 40 L43 23" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Darszor</h1><p>Darsga kerak bölgan hamma narsa — bir neça daqiqada. Sayt tez orada.</p><a href="https://t.me/darszorbot">Telegram'da oçiş</a></div></body></html>`;
 
 // ---------------------------------------------------------------- kirish nuqtasi
 export default {
@@ -548,11 +726,10 @@ export default {
         const q = { subject: "Matematika", grade: "5", topic: "Kasrlarni taqqoslash", lesson_type: "Yangi mavzu", minutes: 45, options: ["Guruhda ishlash"], note: "" };
         try {
           const res = {};
-          for (const m of AI_MODELS) {
-            const t = Date.now();
-            try { const raw = await runModel(env, m, buildPrompt(q)); const plan = normalizePlan(extractJson(raw), q); res[m] = { ms: Date.now() - t, quality: planQuality(plan), plan }; }
-            catch (e) { res[m] = { ms: Date.now() - t, error: String(e.message || e) }; }
-          }
+          const tq = { subject: "Matematika", grade: "5", topic: "Kasrlarni taqqoslash", difficulty: "Aralash", count: 10, variants: 2, note: "" };
+          const t1 = Date.now();
+          try { const out = await generateTest(env, tq); res.test = { ms: Date.now() - t1, model: out.model, n: out.questions.length, docx: testToDocx({ ...tq, id: 1, content: out.questions }, "old").length, questions: out.questions }; }
+          catch (e) { res.test = { ms: Date.now() - t1, error: String(e.message || e) }; }
           return json({ ok: true, ms: Date.now() - t0, models: res });
         } catch (e) { return json({ ok: false, ms: Date.now() - t0, error: String(e.message || e) }); }
       }

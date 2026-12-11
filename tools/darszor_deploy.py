@@ -115,7 +115,8 @@ if j.get("success"):
         with urllib.request.urlopen(r, timeout=240) as res: st = json.loads(res.read())
     except Exception as e: st = {"ok": False, "error": str(e)}
     status["selftest"] = st
-    log("selftest", {"ok": st.get("ok"), "ms": st.get("ms"), "modellar": {k: {"ms": v.get("ms"), "sifat": v.get("quality"), "xato": v.get("error")} for k, v in (st.get("models") or {}).items()}, "error": st.get("error")})
+    tt = (st.get("models") or {}).get("test") or {}
+    log("selftest", {"ok": st.get("ok"), "test": {"ms": tt.get("ms"), "model": tt.get("model"), "savollar": tt.get("n"), "docx": tt.get("docx"), "xato": tt.get("error")}, "error": st.get("error")})
     cf(f"/workers/scripts/{NAME}/secrets/SELFTEST_KEY", "DELETE")
 code, out = req(base + "/app", auth=False)
 log("app", f"{code} {len(out)} bayt")
