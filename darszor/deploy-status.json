@@ -1,13 +1,22 @@
 {
- "vaqt": "2026-12-11 05:15:25 UTC",
+ "vaqt": "2026-12-11 05:16:43 UTC",
  "qadamlar": [
   {
-   "d1_xato": [
-    {
-     "code": 10000,
-     "message": "Authentication error"
-    }
-   ]
+   "worker": "yuklandi 2026-12-11T05:16:44.392965Z"
+  },
+  {
+   "workers_dev": "yoqildi"
+  },
+  {
+   "health": "javob yo'q (403)"
+  },
+  {
+   "setup": "BOT_TOKEN hali qo'shilmagan"
+  },
+  {
+   "app": "403 17 bayt"
   }
- ]
+ ],
+ "manzil": "https://darszor.nomonovnosirbek15.workers.dev",
+ "health": null
 }
