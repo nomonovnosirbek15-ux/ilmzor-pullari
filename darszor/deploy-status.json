@@ -1,8 +1,8 @@
 {
- "vaqt": "2026-12-11 05:21:34 UTC",
+ "vaqt": "2026-12-11 05:28:45 UTC",
  "qadamlar": [
   {
-   "worker": "yuklandi 2026-12-11T05:21:34.922419Z"
+   "worker": "yuklandi 2026-12-11T05:28:46.187166Z"
   },
   {
    "workers_dev": "yoqildi"
@@ -11,27 +11,31 @@
    "health": {
     "ok": true,
     "version": "1.0.0",
-    "bot": false,
+    "bot": true,
     "db": true,
     "ai": true,
     "gemini": false
    }
   },
   {
-   "setup": "BOT_TOKEN hali qo'shilmagan"
+   "setup": {
+    "webhook": true,
+    "menu": true,
+    "bot": "darszorbot"
+   }
   },
   {
    "selftest": {
     "ok": true,
-    "ms": 41518,
+    "ms": 47489,
     "modellar": {
      "@cf/openai/gpt-oss-120b": {
-      "ms": 26636,
+      "ms": 30926,
       "sifat": true,
       "xato": null
      },
      "@cf/meta/llama-3.3-70b-instruct-fp8-fast": {
-      "ms": 14882,
+      "ms": 16563,
       "sifat": true,
       "xato": null
      }
@@ -47,157 +51,154 @@
  "health": {
   "ok": true,
   "version": "1.0.0",
-  "bot": false,
+  "bot": true,
   "db": true,
   "ai": true,
   "gemini": false
  },
+ "setup": {
+  "webhook": true,
+  "menu": true,
+  "bot": "darszorbot"
+ },
  "selftest": {
   "ok": true,
-  "ms": 41518,
+  "ms": 47489,
   "models": {
    "@cf/openai/gpt-oss-120b": {
-    "ms": 26636,
+    "ms": 30926,
     "quality": true,
     "plan": {
      "mavzu": "Kasrlarni taqqoslash",
      "maqsadlar": {
-      "talimiy": "O'quvchilar kasrlarni tenglik, kattalik va kichiklik nuqtai nazaridan taqqoslash usullarini bilib, amaliy misollar orqali bajarishadi.",
-      "tarbiyaviy": "Guruhdagi hamkorlik orqali bir-birini hurmat qilish, fikr almashish va umumiy maqsad sari mehnat qilishga o'rgatiladi.",
-      "rivojlantiruvchi": "Analitik fikrlash, muammo hal etish, mantiqiy xulosa chiqarish va jamoaviy muloqot ko'nikmalari rivojlantiriladi."
+      "talimiy": "O‘quvchilar kasrlarni umumiy kasr, teng kasr va o‘xshash kasr sifatida farqlash, ularni tenglashtirish va kichik, katta, tengligini aniqlash usullarini o‘rganadilar.",
+      "tarbiyaviy": "O‘quvchilar guruhda hamkorlikda ishlash orqali bir-biriga hurmat, sabr-toqat va muloqot ko‘nikmalarini rivojlantiradilar.",
+      "rivojlantiruvchi": "Analitik fikrlash, muammo yechish, mantiqiy taqqoslash va matematik muloqot ko‘nikmalarini oshirish."
      },
-     "kutilayotgan_natija": "Dars oxiriga kelib o'quvchilar birinchi bo'lib kasrlarni oddiy ko'paytirish yoki umumiy maksorat topish orqali, keyin esa vizual diagrammalar yordamida solishtirishni bilishadi; guruhda ishlash orqali esa natijalarni savol-javob shaklida himoya qila olishadi.",
+     "kutilayotgan_natija": "Dars oxirida o‘quvchi kasrlarni bir xil sonli bo‘linmagacha bo‘lish, kasrni birlikka qaytarish, kasrni teskari ko‘rinishda yozish va kasrlarni sonli yoki grafik taqqoslash usuli yordamida qaysi biri kattaroq, qaysi biri kichikroq ekanligini aniqlay oladi.",
      "metodlar": [
       "Guruhda ishlash",
-      "Ko'rgazmali ta'lim",
-      "Muammo asosida o'qitish"
+      "Ta'lim berish‑amaliy ko‘rsatma"
      ],
      "jihozlar": [
       "Doska",
       "Marker",
-      "Darslik",
-      "Tarqatma (kasrlar jadvali)",
-      "Kichik kartochkalar (kasr misollari)",
-      "Projektor (slaydlar)"
+      "Darslik (5‑sinflar uchun)",
+      "Kasrli kartochkalar (20 ta)",
+      "Proyektor (kerak bo‘lsa)"
      ],
      "bosqichlar": [
       {
-       "nomi": "Boshlang‘ich motivatsiya va dars maqsadini tushuntirish",
+       "nomi": "Kiruvchi qism",
        "vaqt": 5,
-       "oqituvchi": "Darsning mavzusini e'lon qiladi, \"Kasrlarni qayerda va nega taqqoslashimiz kerak?\" savolini berib, qisqa misol keltiradi.",
-       "oquvchi": "O'qituvchining savoliga javob berish, o'z hayotidan misollar keltiradi (masalan, mevalarni bo'lish)."
+       "oqituvchi": "Darsni yangi mavzu deb e’lon qiladi, qisqacha kasrning ta’rifini eslatadi va \"Kasrni taqqoslashni kim biladi?\" savolini beradi.",
+       "oquvchi": "O‘qituvchining savoliga qo‘shilib, kasr nima, qanday ko‘rinishda bo‘lishi mumkinligini bir necha gapda aytib beradi."
       },
       {
-       "nomi": "Nazariy ma'lumot: Kasrlarni tenglik va o‘rtacha ko‘rsatkich orqali taqqoslash",
+       "nomi": "Asosiy ma'lumotlarni tushuntirish",
+       "vaqt": 8,
+       "oqituvchi": "Kasrni umumiy kasr, teng kasr, o‘xshash kasr misollarini doskada chizadi, har birini aniq misol (3/5, 6/10, 9/15) bilan ko‘rsatadi.",
+       "oquvchi": "O‘qituvchining misollarini tinglaydi, doskada yozilgan misollarni takrorlaydi va farqlarini belgilaydi."
+      },
+      {
+       "nomi": "Ko‘rinish va tenglashtirish usuli",
        "vaqt": 7,
-       "oqituvchi": "Kasrni sonli ko'rsatkich (numerator) va maksorat (denominator) orqali qanday ifodalashni tushuntiradi, tenglikni tekshirish uchun kesirlarni kesish usulini ko'rsatadi.",
-       "oquvchi": "O'qituvchining misollarini kuzatib, o'z qo'liga bir misol oladi va uni bo'lishadi."
+       "oqituvchi": "Kasrni bir xil sonli bo‘linmagacha bo‘lishni, so‘ngra bir xil sonli bo‘linmasiga keltirishni namoyish etadi (masalan, 2/3 va 4/6).",
+       "oquvchi": "Doska oldida o‘qituvchiga yordam beradi, ko‘rinishlarni bir xil bo‘linmaga keltirish uchun amalni bajaradi."
       },
       {
-       "nomi": "Ko‘rgazmali misollar va diagramma (kesir chizig'i) yordamida taqqoslash",
-       "vaqt": 6,
-       "oqituvchi": "Loyihada kesir chizig'ini chizadi, 1/2, 3/4, 2/3 kabi kasrlarni joylashtiradi, ularning joylashuviga qarab kattalikni tushuntiradi.",
-       "oquvchi": "Kesir chizig'ida berilgan kasrlarni belgilaydi, qaysi bir chap yoki o'ng tomonda ekanligini aytadi."
+       "nomi": "Guruhda ishlash – kartochkalar bo‘yicha taqqoslash",
+       "vaqt": 10,
+       "oqituvchi": "Sinfni 4‑5 kishilik guruhlarga bo‘lib, har bir guruhga kasrli kartochkalar to‘plamini beradi va \"Qaysi kasr kattaroq?\" savolini beradi.",
+       "oquvchi": "Guruhda kartochkalarni birgalikda tekshiradi, kerak bo‘lsa kasrni tenglashtiradi va javobni belgilaydi, natijani darsga taqdim etadi."
       },
       {
-       "nomi": "Guruhda ishlash: Kasrlar taqqoslash kartochkalarini yechish",
-       "vaqt": 11,
-       "oqituvchi": "Sinflarni 4-5 kishilik guruhlarga bo'ladi, har bir guruhga 6 ta kartochka (har birida ikki kasr va savol \"Qaysi kattaroq?\") beradi.",
-       "oquvchi": "Guruhda birgalikda kartochkalarni tahlil qiladi, kerakli usul (maksorat birlashtirish, qisqartirish, kesir chizig'i) tanlaydi, javobni yozadi va o'qituvchiga bildirishadi."
+       "nomi": "Natijalarni muhokama va umumlashtirish",
+       "vaqt": 10,
+       "oqituvchi": "Guruhlarning javoblarini birga ko‘rib, xatoliklar va to‘g‘ri yondashuvlarni tushuntiradi, yana bir necha misolni doskada ko‘rsatadi.",
+       "oquvchi": "O‘qituvchining izohlarini tinglaydi, o‘z guruhidagi natijalarni taqqoslab, xato topshiriqlarni tuzatadi."
       },
       {
-       "nomi": "Guruh natijalarini umumlashtirish, savol-javob",
-       "vaqt": 7,
-       "oqituvchi": "Har bir guruhdan bir o'quvchi o'z echimlarini taqdim etadi, boshqa guruh a'zolari savol berishadi, noto'g'ri bo'lsa tuzatadi.",
-       "oquvchi": "Ta'riflangan usullarni amalda qo'llab, o'z echimining asosini tushuntiradi, boshqa guruh a'zolari bilan muloqot qiladi."
-      },
-      {
-       "nomi": "Mustahkamlash va qisqa mashq",
+       "nomi": "Xulosa va yakuniy savollar",
        "vaqt": 5,
-       "oqituvchi": "Doska oldida 3ta tez mashq (1/3 ? 2/5, 4/7 ? 2/3, 5/8 ? 5/8) yozadi, o'quvchilar qo'lda belgilab, javobni ko'rsatadi.",
-       "oquvchi": "Javobni belgilaydi, o'qituvchidan tasdiqlashni kutadi."
-      },
-      {
-       "nomi": "Darsni yakunlash, uyga vazifa berish",
-       "vaqt": 4,
-       "oqituvchi": "Bugungi darsda o'rganilgan usullarni qisqacha takrorlaydi, uyga vazifani o'qitadi.",
-       "oquvchi": "Uyga vazifani eslatib, darsni yakunlaydi."
+       "oqituvchi": "‘Kasrni soddalashtirish, tenglashtirish va taqqoslash’ qoidalarini qisqacha yozadi va \"3/4 va 6/8 kasrlarini qaysi biri kattaroq? Nega?\" savolini beradi.",
+       "oquvchi": "Berilgan savolga javob beradi, darsda o‘rganilgan usullarni qo‘llab, javobni tasdiqlaydi."
       }
      ],
      "mustahkamlash": [
-      "1/4 va 2/5 qaysi kattaroq? (javo: 2/5)",
-      "3/8 va 1/2 qaysi kattaroq? (javo: 1/2)",
-      "5/6 va 4/5 qaysi kattaroq? (javo: 5/6)",
-      "7/9 va 7/8 qaysi kattaroq? (javo: 7/8)",
-      "9/10 va 8/9 qaysi kattaroq? (javo: 9/10)",
-      "3/7, 4/7, 5/7 qatorida qaysi biri eng katta? (javo: 5/7)"
+      "1/2 va 2/5 kasrlarini qaysi biri kattaroq? (Javob: 1/2)",
+      "3/8 va 6/16 kasrlarini tenglashtiring va taqqoslang. (Javob: teng)",
+      "7/10 va 5/8 kasrlarini bir xil bo‘linmaga keltirib, qaysi katta ekanligini aniqlang. (Javob: 7/10)",
+      "9/12, 3/4, 6/8 kasrlarini kichikdan kattasiga tartiblang. (Javob: 3/4 = 6/8 < 9/12)",
+      "5/9 kasrini 15 ga bo‘linmagacha bo‘ling va 12/21 kasriga nisbatan taqqoslang. (Javob: 5/9 < 12/21)",
+      "2/3, 4/5, 3/4 kasrlarini umumiy bo‘linmaga keltirib, qaysi biri eng katta? (Javob: 4/5)"
      ],
-     "uyga_vazifa": "Har bir o'quvchi 5 ta mashqni bajaradi: 1/3 va 2/5, 3/4 va 5/8, 2/7 va 3/7, 6/9 va 5/8, 4/5 va 7/8. Har biriga qisqartirish yoki umumiy maksorat topish usuli bilan echim yozilishi kerak.",
-     "baholash": "Guruh ishlash natijalarini (10 ball), mustahkamlash mashqlarini (5 ball), uyga vazifani (5 ball) hisobga olgan holda 20 ballik shaklda baholanadi."
+     "uyga_vazifa": "Har bir o‘quvchi 5 ta kasr juftligini (masalan, 3/7 va 6/14, 5/9 va 10/18, 2/5 va 8/20, 7/12 va 14/24, 4/11 va 8/22) tenglashtirishi, qaysi kattaroqligini aniqlashi va natijani mustaqil yozib topshirishi kerak.",
+     "baholash": "Guruh ishida qatnashish, to‘g‘ri javoblar va xatoliklarni tahlil qilish ko‘rsatkichi, uyga vazifani bajarish natijasi va mustahkamlash savollariga berilgan javoblar asosida 1‑5 ballik baholash."
     }
    },
    "@cf/meta/llama-3.3-70b-instruct-fp8-fast": {
-    "ms": 14882,
+    "ms": 16563,
     "quality": true,
     "plan": {
      "mavzu": "Kasrlarni taqqoslash",
      "maqsadlar": {
       "talimiy": "O'quvchilar kasrlarni taqqoslashni o'rganishadi",
-      "tarbiyaviy": "O'quvchilarda mantiqiy fikrlash va tahlil qilish qobiliyati rivojlantiriladi",
-      "rivojlantiruvchi": "O'quvchilarning hisoblash va taqqoslash qobiliyati mustahkamlanadi"
+      "tarbiyaviy": "O'quvchilarda matematika bo'yicha fikrlash va tahlil qilish qobiliyati rivojlantiriladi",
+      "rivojlantiruvchi": "O'quvchilarda mustaqil fikrlash va muammolarni yechish qobiliyati rivojlantiriladi"
      },
      "kutilayotgan_natija": "O'quvchilar kasrlarni taqqoslashni bilishadi",
      "metodlar": [
       "Guruhda ishlash",
-      "Aniq misollar"
+      "Amaliy mashqlar"
      ],
      "jihozlar": [
-      "Doska",
       "Darslik",
+      "Doska",
       "Tarqatma"
      ],
      "bosqichlar": [
       {
        "nomi": "Kirish",
        "vaqt": 5,
-       "oqituvchi": "O'qituvchi dars boshlanishida o'quvchilarni salomlaydi va bugun kasrlarni taqqoslash haqida gaplashishadi. O'quvchilarga kasrlar haqida avvalgi bilimi eslatiladi.",
-       "oquvchi": "O'quvchilar o'qituvchiga salomlashadi va kasrlar haqida avvalgi bilimlarini eslashadi"
+       "oqituvchi": "O'qituvchi darsga kirishni e'lon qiladi va o'quvchilarni salomlaydi. O'quvchilarga bugun kasrlarni taqqoslash haqida o'rganishadi.",
+       "oquvchi": "O'quvchilar o'qituvchiga salomlashadi va darsga tayyorlanishadi."
       },
       {
-       "nomi": "Tushuntirish",
+       "nomi": "Kasrlarni taqqoslashning asoslari",
        "vaqt": 10,
-       "oqituvchi": "O'qituvchi kasrlarni taqqoslash haqida tushuntiradi. Misol: 1/2 va 1/3 kasrlarini taqqoslash. O'qituvchi o'quvchilarga savollar beradi.",
-       "oquvchi": "O'quvchilar o'qituvchining tushuntirishini diqqat bilan tinglashadi va savollarga javob berishadi"
+       "oqituvchi": "O'qituvchi kasrlarni taqqoslashning asosiy qoidalarini tushuntiradi. Misol: 1/2 va 1/3 kasrlarini taqqoslash.",
+       "oquvchi": "O'quvchilar o'qituvchining tushuntirishini diqqat bilan tinglashadi va eslab qolishadi."
       },
       {
        "nomi": "Guruhda ishlash",
        "vaqt": 15,
-       "oqituvchi": "O'qituvchi o'quvchilarni guruhlarga bo'lib, ularning har biriga kasrlarni taqqoslash topshirig'i beradi. O'qituvchi guruhlarga yordam beradi.",
-       "oquvchi": "O'quvchilar guruhlarda kasrlarni taqqoslash topshirig'ini bajarishadi"
+       "oqituvchi": "O'qituvchi o'quvchilarni guruhlarga bo'lib, kasrlarni taqqoslash bo'yicha amaliy mashqlar beradi.",
+       "oquvchi": "O'quvchilar guruhlarda ishlaydi va kasrlarni taqqoslash bo'yicha amaliy mashqlarni bajarishadi."
       },
       {
-       "nomi": "Javoblar",
+       "nomi": "Natijalarni tahlil qilish",
        "vaqt": 5,
-       "oqituvchi": "O'qituvchi guruhlarning javoblarini tekshiradi va to'g'ri javoblarini ko'rsatadi.",
-       "oquvchi": "O'quvchilar o'z javoblarini tekshirishadi va to'g'ri javoblarini bilishadi"
+       "oqituvchi": "O'qituvchi guruhlarning ish natijalarini tahlil qiladi va o'quvchilarga savollar beradi.",
+       "oquvchi": "O'quvchilar o'qituvchining savollariga javob berishadi va o'z natijalarini tahlil qilishadi."
       },
       {
        "nomi": "Xulosa",
        "vaqt": 10,
-       "oqituvchi": "O'qituvchi darsning xulosasini chiqaradi va o'quvchilarga uyga vazifa beradi.",
-       "oquvchi": "O'quvchilar darsning xulosasini eslashadi va uyga vazifasini qabul qilishadi"
+       "oqituvchi": "O'qituvchi darsning asosiy natijalarini xulosalaydi va o'quvchilarga uyga vazifa beradi.",
+       "oquvchi": "O'quvchilar darsning asosiy natijalarini eslab qolishadi va uyga vazifani bajarishga tayyorlanishadi."
       }
      ],
      "mustahkamlash": [
       "1/2 va 1/3 kasrlarini taqqoslang",
-      "3/4 va 2/3 kasrlarini taqqoslang",
-      "1/2 va 3/4 kasrlarini taqqoslang",
       "2/3 va 3/4 kasrlarini taqqoslang",
-      "1/4 va 1/2 kasrlarini taqqoslang",
-      "3/4 va 1/2 kasrlarini taqqoslang"
+      "1/4 va 2/5 kasrlarini taqqoslang",
+      "3/5 va 2/3 kasrlarini taqqoslang",
+      "1/6 va 1/8 kasrlarini taqqoslang",
+      "2/7 va 3/8 kasrlarini taqqoslang"
      ],
-     "uyga_vazifa": "5 ta kasrni taqqoslash",
-     "baholash": "O'quvchilarning guruhda ishlash va uyga vazifa bajarishlari baholanadi"
+     "uyga_vazifa": "Kasrlarni taqqoslash bo'yicha 5 ta amaliy mashq",
+     "baholash": "O'quvchilarning darsdagi faoliyati va uyga vazifalari"
     }
    }
   }
