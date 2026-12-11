@@ -1,8 +1,8 @@
 {
- "vaqt": "2026-12-11 05:18:34 UTC",
+ "vaqt": "2026-12-11 05:20:21 UTC",
  "qadamlar": [
   {
-   "worker": "yuklandi 2026-12-11T05:18:34.745806Z"
+   "worker": "yuklandi 2026-12-11T05:20:21.458443Z"
   },
   {
    "workers_dev": "yoqildi"
@@ -23,8 +23,19 @@
   {
    "selftest": {
     "ok": true,
-    "ms": 19709,
-    "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "ms": 26041,
+    "modellar": {
+     "@cf/openai/gpt-oss-120b": {
+      "ms": 9914,
+      "sifat": true,
+      "xato": null
+     },
+     "@cf/meta/llama-3.3-70b-instruct-fp8-fast": {
+      "ms": 16127,
+      "sifat": true,
+      "xato": null
+     }
+    },
     "error": null
    }
   },
@@ -43,62 +54,143 @@
  },
  "selftest": {
   "ok": true,
-  "ms": 19709,
-  "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-  "docx": 23520,
-  "plan": {
-   "mavzu": "Kasrlarni taqqoslash",
-   "maqsadlar": {
-    "talimiy": "O'quvchilar kasrlarni taqqoslashni o'rganishadi",
-    "tarbiyaviy": "O'quvchilarda aniq fikrlash va mantiqiy xulosa chiqarish qobiliyatini rivojlantirish",
-    "rivojlantiruvchi": "O'quvchilarning hisoblash va tahlil qilish qobiliyatini oshirish"
-   },
-   "kutilayotgan_natija": "O'quvchilar kasrlarni taqqoslashni bilishadi va amalda qo'llay olishadi",
-   "metodlar": [
-    "Guruhda ishlash",
-    "Aniq misollar"
-   ],
-   "jihozlar": [
-    "Taxta",
-    "G'isht",
-    "Qalam"
-   ],
-   "bosqichlar": [
-    {
-     "nomi": "Kirish",
-     "vaqt": 5,
-     "oqituvchi": "",
-     "oquvchi": ""
-    },
-    {
-     "nomi": "Kasrlarni taqqoslashning asoslari",
-     "vaqt": 15,
-     "oqituvchi": "",
-     "oquvchi": ""
-    },
-    {
-     "nomi": "Guruhda ishlash",
-     "vaqt": 15,
-     "oqituvchi": "",
-     "oquvchi": ""
-    },
-    {
-     "nomi": "Natijalarni umumlashtirish",
-     "vaqt": 10,
-     "oqituvchi": "",
-     "oquvchi": ""
+  "ms": 26041,
+  "models": {
+   "@cf/openai/gpt-oss-120b": {
+    "ms": 9914,
+    "quality": true,
+    "plan": {
+     "mavzu": "Kasrlarni taqqoslash",
+     "maqsadlar": {
+      "talimiy": "O'quvchilar kasrlarni umumiy ko'paytuvchi va kichik ko'paytuvchi yordamida taqqoslashni o'rganadilar, qaysi kasr kattaroq, qaysi kichikroqligini aniqlaydilar.",
+      "tarbiyaviy": "Guruhda hamkorlikda ishlash orqali hamjihatlik, hurmat va bir-biriga yordam berish madaniyatini shakllantirish.",
+      "rivojlantiruvchi": "Mantiqiy tafakkurni, muammolarni hal qilish va qaror qabul qilish ko'nikmalarini rivojlantirish."
+     },
+     "kutilayotgan_natija": "Dars oxirida o'quvchilar berilgan kasr juftliklarini umumiy ko'paytuvchiga yoki kichik ko'paytuvchiga asoslanib to'g'ri taqqoslay oladi.",
+     "metodlar": [
+      "Guruhda ishlash",
+      "Ko'rib chiqarish (demonstratsiya)"
+     ],
+     "jihozlar": [
+      "Doska",
+      "Marker",
+      "Matematika darslik",
+      "Kasrli kartochkalar (10 ta)",
+      "Proyektor (agar mavjud bo'lsa)"
+     ],
+     "bosqichlar": [
+      {
+       "nomi": "Kiruvchi qism",
+       "vaqt": 5,
+       "oqituvchi": "Darsning maqsadi va oldingi dars bilan bog'lanishini qisqacha tushuntiradi, kasrlar bilan bog'liq kundalik hayot misollarini keltiradi.",
+       "oquvchi": "O'qituvchining so'zlariga quloq soladi, berilgan misollarga javob beradi."
+      },
+      {
+       "nomi": "Yangi mazmunni tushuntirish",
+       "vaqt": 7,
+       "oqituvchi": "Kasrni umumiy ko'paytuvchi (UK) va kichik ko'paytuvchi (KK) yordamida qanday taqqoslashni misol bilan ko'rsatadi: 3/4 va 2/3 ning KKini topib, qaysi kattaroq ekanini bildiradi.",
+       "oquvchi": "O'qituvchining misolini kuzatib, o'ziga yoqqan misollarni yozadi."
+      },
+      {
+       "nomi": "Guruhda ishlash – amaliy mashq",
+       "vaqt": 8,
+       "oqituvchi": "Sinfni 4-5 ta o'quvchi bo'lgan guruhlarga bo'lib, har bir guruhga kasrli kartochkalar beradi. Har bir guruhga ikkita kasr juftligini taqqoslash topshirig'i beriladi.",
+       "oquvchi": "Guruh a'zolari birgalikda kartochkalarni tekshirib, KK yoki UK yordami bilan qaysi kasr kattaroq ekanligini aniqlashadi, natijani doskaga yozishadi."
+      },
+      {
+       "nomi": "Natijalarni muhokama qilish",
+       "vaqt": 10,
+       "oqituvchi": "Har bir guruhdan natijalarni taqdim etishni so'raydi, xatoliklarni tahlil qiladi va to'g'ri usulni takrorlaydi.",
+       "oquvchi": "Guruh a'zolari o'z natijalarini sinf oldida aytib beradi, savollarga javob beradi."
+      },
+      {
+       "nomi": "Mustahkamlash – mustaqil ish",
+       "vaqt": 10,
+       "oqituvchi": "Doska bo'yicha 5 ta misol yozadi, o'quvchilar alohida evaziga ularni yechadi.",
+       "oquvchi": "Berilgan kasrlarni KK yoki UK yordamida taqqoslaydi, javobni tekshiradi."
+      },
+      {
+       "nomi": "Xulosa va yakuniy so'z",
+       "vaqt": 5,
+       "oqituvchi": "Darsda o'rganilgan usullarni qisqacha takrorlaydi, keyingi darsda qanday mavzular bilan shug'ullanilishini bildiradi.",
+       "oquvchi": "Dars yakunida o'qituvchiga savollar beradi, o'z xulosasini aytadi."
+      }
+     ],
+     "mustahkamlash": [
+      "1) 1/2 va 2/5 qaysi kattaroq?",
+      "2) 3/8 va 4/9 qaysi kichikroq?",
+      "3) 5/6 va 7/10 ni KK yordamida taqqoslang.",
+      "4) 2/7 va 3/11 ni UK yordamida qaysi katta ekanligini aniqlang.",
+      "5) 9/12 va 3/4 ning KKini topib, natijani yozing.",
+      "6) 7/15 va 2/5 ni UK orqali taqqoslab, farqini ayting."
+     ],
+     "uyga_vazifa": "Ushbu dars bo'yicha 6 ta mashq: 1) 4 ta KK bilan, 2) 4 ta UK bilan, 3) aralashtirilgan 4 ta misolni yeching.",
+     "baholash": "Guruh ishida faollik, to'g'ri javoblar soni va mustaqil mustahkamlash mashqlarini yechish orqali 1-5 ballik baholash rubrikasi qo'llaniladi."
     }
-   ],
-   "mustahkamlash": [
-    "1/2 va 1/3 kasrlarini taqqoslang",
-    "3/4 va 2/3 kasrlarini taqqoslang",
-    "1/2 va 3/4 kasrlarini taqqoslang",
-    "2/3 va 3/4 kasrlarini taqqoslang",
-    "1/3 va 2/3 kasrlarini taqqoslang",
-    "3/4 va 1/2 kasrlarini taqqoslang"
-   ],
-   "uyga_vazifa": "Kasrlarni taqqoslash bo'yicha 5 ta masala",
-   "baholash": "Darsdagi ishtirok va uyga vazifa"
+   },
+   "@cf/meta/llama-3.3-70b-instruct-fp8-fast": {
+    "ms": 16127,
+    "quality": true,
+    "plan": {
+     "mavzu": "Kasrlarni taqqoslash",
+     "maqsadlar": {
+      "talimiy": "O'quvchilar kasrlarni taqqoslashni o'rganishadi",
+      "tarbiyaviy": "O'quvchilarda mantiqiy fikrlash va algoritmlarni qo'llash qobiliyati rivojlantiriladi",
+      "rivojlantiruvchi": "O'quvchilarda mustaqil fikrlash va masalalarni hal qilish qobiliyati rivojlantiriladi"
+     },
+     "kutilayotgan_natija": "O'quvchilar kasrlarni taqqoslashni o'zlashtirishadi",
+     "metodlar": [
+      "Guruhda ishlash",
+      "Amaliy mashg'ulotlar"
+     ],
+     "jihozlar": [
+      "Doska",
+      "Darslik",
+      "Tarqatma"
+     ],
+     "bosqichlar": [
+      {
+       "nomi": "Darsga kirish",
+       "vaqt": 5,
+       "oqituvchi": "O'qituvchi o'quvchilarni salomlaydi va bugungi darsning mavzusini e'lon qiladi. O'quvchilardan oldingi darsda o'rgangan materialni eslatib o'tishni so'raydi.",
+       "oquvchi": "O'quvchilar o'qituvchiga salomlashadi va oldingi darsda o'rgangan materialni eslatib o'tishadi"
+      },
+      {
+       "nomi": "Kasrlarni taqqoslashning asosiy qoidalari",
+       "vaqt": 10,
+       "oqituvchi": "O'qituvchi kasrlarni taqqoslashning asosiy qoidalari haqida ma'ruza qiladi. Misollar bilan tushuntiradi.",
+       "oquvchi": "O'quvchilar o'qituvchining ma'ruzasini diqqat bilan tinglashadi va misollarni yozib olishadi"
+      },
+      {
+       "nomi": "Guruhda ishlash",
+       "vaqt": 15,
+       "oqituvchi": "O'qituvchi o'quvchilarni guruhlarga bo'lib, ularni kasrlarni taqqoslash topshiriqlari bilan ta'minlaydi.",
+       "oquvchi": "O'quvchilar guruhlarda ishlaydilar, kasrlarni taqqoslash topshiriqlarini bajarishadi"
+      },
+      {
+       "nomi": "Natijalarni tahlil qilish",
+       "vaqt": 5,
+       "oqituvchi": "O'qituvchi guruhlarning ish natijalarini tahlil qiladi va o'quvchilarga savollar beradi.",
+       "oquvchi": "O'quvchilar o'z guruhlarining ish natijalarini tahlil qilishadi va o'qituvchiga savollarga javob berishadi"
+      },
+      {
+       "nomi": "Darsni tugatish",
+       "vaqt": 10,
+       "oqituvchi": "O'qituvchi darsni tugatadi, o'quvchilarga uyga vazifa beradi va ertangi darsga tayyor bo'lishlarini so'raydi.",
+       "oquvchi": "O'quvchilar darsni tugatishadi, uyga vazifasini yozib olishadi va ertangi darsga tayyor bo'lishadi"
+      }
+     ],
+     "mustahkamlash": [
+      "1/2 va 1/3 kasrlarini taqqoslang",
+      "1/4 va 3/4 kasrlarini taqqoslang",
+      "2/3 va 3/4 kasrlarini taqqoslang",
+      "1/2 va 2/3 kasrlarini taqqoslang",
+      "3/4 va 2/3 kasrlarini taqqoslang"
+     ],
+     "uyga_vazifa": "Kasrlarni taqqoslash bo'yicha 5 ta topshiriq",
+     "baholash": "O'quvchilarning guruhda ishlash va mustahkamlash topshiriqlarini bajarishlari baholanadi"
+    }
+   }
   }
  }
 }
