@@ -1,8 +1,8 @@
 {
- "vaqt": "2026-12-11 05:17:58 UTC",
+ "vaqt": "2026-12-11 05:18:34 UTC",
  "qadamlar": [
   {
-   "worker": "yuklandi 2026-12-11T05:17:59.492317Z"
+   "worker": "yuklandi 2026-12-11T05:18:34.745806Z"
   },
   {
    "workers_dev": "yoqildi"
@@ -21,6 +21,14 @@
    "setup": "BOT_TOKEN hali qo'shilmagan"
   },
   {
+   "selftest": {
+    "ok": true,
+    "ms": 19709,
+    "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "error": null
+   }
+  },
+  {
    "app": "200 26273 bayt"
   }
  ],
@@ -32,5 +40,65 @@
   "db": true,
   "ai": true,
   "gemini": false
+ },
+ "selftest": {
+  "ok": true,
+  "ms": 19709,
+  "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "docx": 23520,
+  "plan": {
+   "mavzu": "Kasrlarni taqqoslash",
+   "maqsadlar": {
+    "talimiy": "O'quvchilar kasrlarni taqqoslashni o'rganishadi",
+    "tarbiyaviy": "O'quvchilarda aniq fikrlash va mantiqiy xulosa chiqarish qobiliyatini rivojlantirish",
+    "rivojlantiruvchi": "O'quvchilarning hisoblash va tahlil qilish qobiliyatini oshirish"
+   },
+   "kutilayotgan_natija": "O'quvchilar kasrlarni taqqoslashni bilishadi va amalda qo'llay olishadi",
+   "metodlar": [
+    "Guruhda ishlash",
+    "Aniq misollar"
+   ],
+   "jihozlar": [
+    "Taxta",
+    "G'isht",
+    "Qalam"
+   ],
+   "bosqichlar": [
+    {
+     "nomi": "Kirish",
+     "vaqt": 5,
+     "oqituvchi": "",
+     "oquvchi": ""
+    },
+    {
+     "nomi": "Kasrlarni taqqoslashning asoslari",
+     "vaqt": 15,
+     "oqituvchi": "",
+     "oquvchi": ""
+    },
+    {
+     "nomi": "Guruhda ishlash",
+     "vaqt": 15,
+     "oqituvchi": "",
+     "oquvchi": ""
+    },
+    {
+     "nomi": "Natijalarni umumlashtirish",
+     "vaqt": 10,
+     "oqituvchi": "",
+     "oquvchi": ""
+    }
+   ],
+   "mustahkamlash": [
+    "1/2 va 1/3 kasrlarini taqqoslang",
+    "3/4 va 2/3 kasrlarini taqqoslang",
+    "1/2 va 3/4 kasrlarini taqqoslang",
+    "2/3 va 3/4 kasrlarini taqqoslang",
+    "1/3 va 2/3 kasrlarini taqqoslang",
+    "3/4 va 1/2 kasrlarini taqqoslang"
+   ],
+   "uyga_vazifa": "Kasrlarni taqqoslash bo'yicha 5 ta masala",
+   "baholash": "Darsdagi ishtirok va uyga vazifa"
+  }
  }
 }
