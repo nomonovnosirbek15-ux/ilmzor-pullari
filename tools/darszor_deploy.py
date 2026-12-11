@@ -15,6 +15,7 @@ def log(k, v):
 
 def req(url, method="GET", data=None, ctype="application/json", auth=True):
     r = urllib.request.Request(url, method=method, data=data)
+    r.add_header("User-Agent", "Mozilla/5.0 (darszor-deploy)")
     if auth: r.add_header("Authorization", "Bearer " + TOK)
     if ctype and data is not None: r.add_header("Content-Type", ctype)
     try:
