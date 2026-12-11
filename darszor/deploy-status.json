@@ -1,22 +1,36 @@
 {
- "vaqt": "2026-12-11 05:16:43 UTC",
+ "vaqt": "2026-12-11 05:17:58 UTC",
  "qadamlar": [
   {
-   "worker": "yuklandi 2026-12-11T05:16:44.392965Z"
+   "worker": "yuklandi 2026-12-11T05:17:59.492317Z"
   },
   {
    "workers_dev": "yoqildi"
   },
   {
-   "health": "javob yo'q (403)"
+   "health": {
+    "ok": true,
+    "version": "1.0.0",
+    "bot": false,
+    "db": true,
+    "ai": true,
+    "gemini": false
+   }
   },
   {
    "setup": "BOT_TOKEN hali qo'shilmagan"
   },
   {
-   "app": "403 17 bayt"
+   "app": "200 26273 bayt"
   }
  ],
  "manzil": "https://darszor.nomonovnosirbek15.workers.dev",
- "health": null
+ "health": {
+  "ok": true,
+  "version": "1.0.0",
+  "bot": false,
+  "db": true,
+  "ai": true,
+  "gemini": false
+ }
 }
