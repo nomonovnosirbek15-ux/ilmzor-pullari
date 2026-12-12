@@ -1,0 +1,86 @@
+{
+ "placement": {},
+ "compatibility_date": "2026-11-20",
+ "compatibility_flags": [],
+ "usage_model": "standard",
+ "tags": [],
+ "tail_consumers": [],
+ "logpush": false,
+ "observability": {
+  "enabled": true,
+  "head_sampling_rate": 1,
+  "redact_query_string": false,
+  "logs": {
+   "enabled": true,
+   "head_sampling_rate": 1,
+   "persist": true,
+   "invocation_logs": true
+  },
+  "traces": {
+   "enabled": false,
+   "persist": true,
+   "head_sampling_rate": 1
+  }
+ },
+ "annotations": {
+  "workers/triggered_by": "version_upload"
+ },
+ "bindings": [
+  {
+   "name": "ADMIN_IDS",
+   "type": "plain_text"
+  },
+  {
+   "name": "AI",
+   "project": "<catalog>",
+   "type": "ai"
+  },
+  {
+   "name": "ASSETS",
+   "type": "assets"
+  },
+  {
+   "name": "BOT_TOKEN",
+   "type": "secret_text"
+  },
+  {
+   "name": "CLICK_MERCHANT_ID",
+   "type": "secret_text"
+  },
+  {
+   "name": "CLICK_SECRET_KEY",
+   "type": "secret_text"
+  },
+  {
+   "name": "CLICK_SERVICE_ID",
+   "type": "secret_text"
+  },
+  {
+   "database_id": "4653d0f3-bace-408a-accd-ae4496d73a80",
+   "id": "4653d0f3-bace-408a-accd-ae4496d73a80",
+   "name": "DB",
+   "type": "d1"
+  },
+  {
+   "name": "DESMOS_API_KEY",
+   "type": "secret_text"
+  },
+  {
+   "name": "ELEVENLABS_API_KEY",
+   "type": "secret_text"
+  },
+  {
+   "name": "FILES",
+   "namespace_id": "900aee57bc9d41ec8f249ba090b8a630",
+   "type": "kv_namespace"
+  },
+  {
+   "name": "PUBLIC_URL",
+   "type": "plain_text"
+  },
+  {
+   "name": "TWINS_PARTNER_KEY",
+   "type": "secret_text"
+  }
+ ]
+}
