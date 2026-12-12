@@ -16,12 +16,14 @@ jobs:
       - name: Yuklash (agar darslar/PUSH bo'lsa)
         run: |
           if [ -f darslar/PUSH ]; then
-            ex=$(cat darslar/PUSH)
-            python3 tools/cf_bot.py push darslar/edit/worker.js $ex
+            python3 tools/darslar_push.py
             rm darslar/PUSH
           fi
       - name: Jonli kodni olish
-        run: python3 tools/cf_bot.py pull darslar/live
+        run: |
+          python3 tools/cf_bot.py pull darslar/live
+          rm -f darslar/live/*.map
+          sleep 20; curl -s https://ilmzoronline.uz/ | grep -c "repeat(3,1fr)" > darslar/sayt-tekshiruv.txt || true
       - name: Saqlash
         run: |
           git config user.name "ilmzor-bot"; git config user.email "bot@ilmzor.local"
